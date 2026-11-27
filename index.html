@@ -510,6 +510,31 @@ table.tbl th{background:var(--surface); position:sticky; top:0}
 .rank>div{display:grid; grid-template-columns:1fr auto; gap:3px 10px; font-size:.84rem}
 .rank .rb{grid-column:1/-1; height:6px; border-radius:99px; background:var(--surface-2); overflow:hidden}
 .rank .rb i{display:block; height:100%; border-radius:99px; background:var(--brand)}
+/* ---- 🏪 تجار الجملة ---- */
+.ws-pill{border:0; cursor:pointer; background:var(--accent); color:#fff; border-radius:999px; padding:6px 14px; font:inherit; font-size:.78rem; font-weight:800; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ws-pill[hidden]{display:none}
+.ws-price{color:var(--accent); font-weight:900}
+.ws-tag{background:var(--accent); color:#fff; border-radius:6px; padding:2px 8px; font-size:.68rem; font-weight:800}
+.ws-min{flex-basis:100%; font-size:.76rem; font-weight:700; color:var(--accent-ink)}
+.ws-banner{background:var(--accent-soft); color:var(--accent-ink); border:1px solid var(--accent); border-radius:12px; padding:10px 14px; font-size:.88rem; margin-bottom:16px}
+.ws-band{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; padding:12px 16px; border-radius:14px; border:1px dashed var(--line); background:var(--surface); font-size:.88rem}
+.ws-band.on{background:var(--accent-soft); border:1px solid var(--accent); color:var(--accent-ink)}
+.ws-portal{max-width:920px; margin:10px auto 40px}
+.ws-hero{text-align:center; padding:34px 18px; border-radius:20px; color:#fff; background:linear-gradient(135deg,#0F1B2D,#12294B 60%,#1d3d6e); margin-bottom:18px}
+.ws-hero h1{font-size:clamp(1.4rem,4vw,2rem); margin:6px 0}
+.ws-hero p{margin:0 0 14px; opacity:.85}
+.ws-ic{font-size:2.4rem}
+.ws-bens{display:flex; gap:8px 18px; justify-content:center; flex-wrap:wrap; font-size:.84rem; font-weight:700}
+.ws-cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px}
+.ws-box{padding:22px; display:flex; flex-direction:column; gap:12px}
+.ws-box h2{font-size:1.1rem; margin:0}
+.ws-steps{margin:0; padding-inline-start:20px; display:grid; gap:6px; font-size:.9rem}
+.ws-err{background:#FEE2E2; color:#C81E3A; border-radius:10px; padding:10px 12px; font-size:.84rem; font-weight:700}
+.ws-acct{padding:34px 22px; text-align:center; display:grid; gap:12px; justify-items:center}
+.ws-acct h1{font-size:1.5rem; margin:0}
+.ws-count{display:flex; flex-direction:column; align-items:center; background:var(--accent-soft); color:var(--accent-ink); border-radius:16px; padding:12px 28px}
+.ws-count b{font-size:2rem; line-height:1.1}
+.ws-form{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px}
 </style>
 
 <!-- ==========================================================================
@@ -610,7 +635,7 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
         new Promise(r => ["pointerdown","touchstart","keydown","scroll"].forEach(ev => window.addEventListener(ev, r, {once:true, passive:true}))),
         new Promise(r => setTimeout(r, 12000))]);
     }
-    const [{ initializeApp }, fs] = await Promise.all([
+    const [{ initializeApp, deleteApp }, fs] = await Promise.all([
       import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
       import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js")]);
     const app = initializeApp(c);
@@ -625,7 +650,18 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
       orderBy: fs.orderBy, limit: fs.limit,
       signIn: (e,p)=>loadAuth().then(({au,auth})=>au.signInWithEmailAndPassword(auth,e,p)),
       signOut: ()=>loadAuth().then(({au,auth})=>au.signOut(auth)),
-      onAuth: cb=>loadAuth().then(({au,auth})=>au.onAuthStateChanged(auth,cb))
+      onAuth: cb=>loadAuth().then(({au,auth})=>au.onAuthStateChanged(auth,cb)),
+      resetPassword: e=>loadAuth().then(({au,auth})=>au.sendPasswordResetEmail(auth,e)),
+      /* إنشاء حساب تاجر عبر تطبيق ثانوي حتى لا تُقطع جلسة الأدمن */
+      createUser: async (e,p)=>{
+        const {au}=await loadAuth(), sec=initializeApp(c,'wsCreate'+Date.now());
+        try{
+          const a2=au.getAuth(sec); let cred;
+          try{ cred=await au.createUserWithEmailAndPassword(a2,e,p); }
+          catch(err){ if(err && err.code==='auth/email-already-in-use') cred=await au.signInWithEmailAndPassword(a2,e,p); else throw err; }
+          const uid=cred.user.uid; await au.signOut(a2); return uid;
+        } finally { try{ await deleteApp(sec); }catch(_){} }
+      }
     };
   }
   window.__fbDone = true;
@@ -648,6 +684,7 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
       </div>
     </div>
     <div style="flex:1"></div>
+    <button class="ws-pill" id="wsPill" hidden onclick="go('wholesale')"></button>
     <div class="lang-pill" id="langPill">
       <button data-lang="ar" aria-pressed="true">ع</button>
       <button data-lang="fr" aria-pressed="false">FR</button>
@@ -677,7 +714,8 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
       <p class="muted" style="font-size:.88rem" data-i18n="footerShip"></p>
       <p style="font-size:.86rem; margin:10px 0 0">
         <a href="#" onclick="go('policy','privacy');return false">سياسة الخصوصية</a> ·
-        <a href="#" onclick="go('policy','returns');return false">الاستبدال والإرجاع</a></p>
+        <a href="#" onclick="go('policy','returns');return false">الاستبدال والإرجاع</a> ·
+        <a href="#" onclick="go('wholesale');return false" data-wsi="foot">🏪 تجار الجملة</a></p>
     </div>
   </div>
   <div class="wrap" style="margin-top:24px; padding-top:16px; border-top:1px solid var(--line);
@@ -957,7 +995,7 @@ const DEFAULT_SETTINGS = {
   stats:{count:0, pending:0, confirmed:0, shipped:0, done:0, cancelled:0, revenue:0}
 };
 const S = {
-  products:[], orders:[], leads:[], red:{}, geo:null, settings:{...DEFAULT_SETTINGS},
+  products:[], orders:[], leads:[], red:{}, geo:null, settings:{...DEFAULT_SETTINGS}, ws:null, wsAdm:{prices:{},list:[],loaded:false,err:''},
   view:"home", productId:null, lastOrder:null,
   admin:false, tab:"products", ready:false, cloud:false, search:"", cat:"all"
 };
@@ -1073,15 +1111,20 @@ async function refreshMissingProduct(){
     S._loaded=true; S._sig=viewSig(); saveCache(); render();
   }catch(e){}
 }
+const ADMIN_UID='A2Qj42zR5YeD1s6ASH247KeDRh52';   // نفس UID الموجود في firestore.rules
 function wireAuth(){
   if(S._authW || !window.FB || !FB.onAuth) return; S._authW=true;
-  FB.onAuth(u=>{ if(u) enterAdmin(); else if(S.admin && S.cloud){ S.admin=false; if(S.view==='admin') render(); } });
+  FB.onAuth(u=>{
+    if(u && u.uid===ADMIN_UID){ wsClear(); enterAdmin(); return; }    // فقط الأدمن يفتح لوحة التحكم
+    if(S.admin && S.cloud){ S.admin=false; if(S.view==='admin') render(); }
+    if(u) wsEnter(u); else wsClear();
+  });
 }
 async function initCloud(){
   await fbReady();
   DB = window.FB ? fbAdapter() : null;
   S.cloud = !!DB;
-  if(S.view==='admin') wireAuth();
+  if(S.view==='admin' || S.view==='wholesale' || localStorage.getItem('zn_ws')==='1') wireAuth();
   const key = sessionStorage.getItem('zn_aikey');
   SAMPLE = key ? makeSampler(key) : null;
   const wasReady = S.ready;
@@ -1162,12 +1205,12 @@ function loadPixels(){
   }
 }
 function trackViewContent(p){
-  if(!p) return;
+  if(!p || S.ws) return;
   try{ if(window.fbq && (window.__fbIds||[]).length) fbq('track','ViewContent',{content_name:L(p.name), content_ids:[p.id], value:p.price, currency:'DZD'}); }catch(e){}
   try{ if(window.ttq && (window.__ttIds||[]).length) ttq.track('ViewContent',{content_name:L(p.name), content_id:p.id, value:p.price, currency:'DZD'}); }catch(e){}
 }
 function trackPurchase(o){
-  if(!o) return;
+  if(!o || S.ws) return;
   try{ if(window.fbq && (window.__fbIds||[]).length) fbq('track','Purchase',{content_name:o.productName, content_ids:[o.productId], value:o.total, currency:'DZD', num_items:o.qty}); }catch(e){}
   try{ if(window.ttq && (window.__ttIds||[]).length) ttq.track('CompletePayment',{content_name:o.productName, content_id:o.productId, value:o.total, currency:'DZD', quantity:o.qty}); }catch(e){}
 }
@@ -1213,7 +1256,7 @@ async function saveProduct(p){
 }
 async function removeProduct(id){
   if(DB){
-    try{ await DB.doc("products/"+id).delete(); }
+    try{ await DB.doc("products/"+id).delete(); try{ await DB.doc("wholesalePrices/"+id).delete(); }catch(_){} }
     catch(e){ toast("⚠︎ "+(e.code||e.message)); return false; }
   }
   S.products = S.products.filter(p=>p.id!==id);
@@ -1366,7 +1409,7 @@ function leadData(err){
 }
 async function leadSave(err,done){
   clearTimeout(LEAD_T);
-  if(!DB || S.admin || LEAD_DONE) return;
+  if(!DB || S.admin || S.ws || LEAD_DONE) return;
   if(err) LEAD_ERRKEY=err;
   const d=leadData(err); if(!d) return;
   if(done){ d.done=true; d.err=''; LEAD_DONE=true; }
@@ -1781,9 +1824,11 @@ function render(){
   if(S.view==="product") app.innerHTML = viewProduct();
   else if(S.view==="success") app.innerHTML = viewSuccess();
   else if(S.view==="policy") app.innerHTML = viewPolicy();
+  else if(S.view==="wholesale") app.innerHTML = viewWholesale();
   else if(S.view==="admin") app.innerHTML = viewAdmin();
   else app.innerHTML = viewHome();
   document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+  wsPaintChrome();
   if(S.view==="product"){ wireOrderForm(); mountDescFrame(); trackViewContent(byId(S.productId)); }
   if(S.view==="admin"){ wireAdmin(); wireAuth(); }
 }
@@ -1880,6 +1925,7 @@ function viewHome(){
     <div>💵 <span>${t('t1')}</span></div><div>🚚 <span>${t('t2')}</span></div>
     <div>✅ <span>${t('t3')}</span></div><div>💬 <span>${t('t4')}</span></div>
   </section>
+  ${wsHomeBand()}
   <section style="margin-top:34px">
     <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:6px">
       <h2 style="font-size:1.4rem">${t('products')}</h2>
@@ -1901,7 +1947,7 @@ function paintGrid(){
 }
 function discount(p){ return (p.oldPrice && p.oldPrice>p.price) ? Math.round((1-p.price/p.oldPrice)*100) : 0; }
 function heroHtml(p){
-  const d = discount(p);
+  const d = wsOf(p)?0:discount(p);
   return `<section class="hero"><div class="hero-grid">
     <div class="hero-media"><img fetchpriority="high" decoding="async" ${ias((p.images&&p.images[0])||ph('ZN',150),720,HERO_W,HERO_SIZES)} alt="${esc(L(p.name))}"></div>
     <div class="hero-body">
@@ -1911,8 +1957,7 @@ function heroHtml(p){
       </div>
       <h1 class="hero-title">${esc(L(p.name))}</h1>
       <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap">
-        <span class="price" style="font-size:2rem; color:var(--accent)">${money(p.price)}</span>
-        ${p.oldPrice?`<span class="strike price" style="font-size:1.1rem">${money(p.oldPrice)}</span>`:''}
+        ${priceHtml(p,'2rem','1.1rem')}
       </div>
       <p class="muted" style="margin:0; font-size:.95rem">${esc(stripTags(L(p.desc)).slice(0,150))}…</p>
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px">
@@ -1923,10 +1968,10 @@ function heroHtml(p){
 }
 function stripTags(h){ const d=document.createElement('div'); d.innerHTML=h||''; return d.textContent||''; }
 function cardHtml(p){
-  const d=discount(p);
+  const d=wsOf(p)?0:discount(p);
   return `<article class="pcard" onclick="go('product','${p.id}')">
     <div class="pcard-media">
-      ${d?`<span class="ribbon badge badge-accent">−${d}%</span>`:''}
+      ${d?`<span class="ribbon badge badge-accent">−${d}%</span>`:''}${wsOf(p)?`<span class="ribbon badge badge-accent">🏪 ${esc(wt('wsPrice'))}</span>`:''}
       <img loading="lazy" decoding="async" ${ias((p.images&&p.images[0])||ph('ZN',150),480,[320,480,720],"(min-width:1000px) 25vw,(min-width:680px) 33vw,50vw")} alt="${esc(L(p.name))}">
     </div>
     <div class="pcard-body">
@@ -1934,8 +1979,7 @@ function cardHtml(p){
       <div class="pcard-name">${esc(L(p.name))}</div>
       <div style="flex:1"></div>
       <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap">
-        <span class="price" style="color:var(--accent); font-size:1.05rem">${money(p.price)}</span>
-        ${p.oldPrice?`<span class="strike price" style="font-size:.82rem">${money(p.oldPrice)}</span>`:''}
+        ${priceHtml(p,'1.05rem','.82rem')}
       </div>
       <div class="muted" style="font-size:.74rem">${p.sold?`${p.sold} ${t('sold')} · `:''}${t('t1')}</div>
     </div></article>`;
@@ -1946,7 +1990,7 @@ function viewProduct(){
   const p = byId(S.productId);
   S._miss = !p;
   if(!p) return S._loaded ? viewHome() : skeleton();   // المنتج غير موجود في الكاش القديم: انتظر التحميل الحقيقي
-  const d = discount(p);
+  const d = wsOf(p)?0:discount(p);
   const imgs = (p.images&&p.images.length?p.images:[ph('ZN',150)]);
   return `
   <button class="btn btn-ghost btn-sm" onclick="go('home')" style="margin-bottom:14px">← ${t('back')}</button>
@@ -1954,11 +1998,11 @@ function viewProduct(){
     <div>
       <h1 style="font-size:clamp(1.3rem,4vw,1.9rem); margin-bottom:10px">${esc(L(p.name))}</h1>
       <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:16px">
-        <span class="price" style="font-size:1.8rem; color:var(--accent)">${money(p.price)}</span>
-        ${p.oldPrice?`<span class="strike price">${money(p.oldPrice)}</span>`:''}
+        ${priceHtml(p,'1.8rem','1rem')}
         ${d?`<span class="badge badge-accent">−${d}% ${t('off')}</span>`:''}
         ${p.stock!=null && p.stock<20 ? `<span class="badge">${t('limited')} · ${p.stock}</span>`:''}
       </div>
+      ${wsBanner(p)}
       <div class="gallery">
         ${imgs.map((src,i)=>`<figure class="gimg" id="gimg_${i}" onclick="this.classList.toggle('zoomed')">
           <img loading="${i?'lazy':'eager'}" ${i?'':'fetchpriority="high"'} decoding="async" ${ias(src,720,[360,540,720,1000],"(min-width:960px) 55vw, 100vw")} alt="${esc(L(p.name))} ${i+1}"></figure>`).join('')}
@@ -2079,19 +2123,19 @@ function orderFormHtml(p){
       ${cs.length?'':`<div class="ofm-grp">
         <div class="ofm-qrow">
           <div class="ofm-step"><b>${stepN}</b>${t('qty')}</div>
-          <div class="qty"><button type="button" onclick="bumpQty(-1)" aria-label="-">−</button><span id="f_qty">1</span><button type="button" onclick="bumpQty(1)" aria-label="+">+</button></div>
+          <div class="qty"><button type="button" onclick="bumpQty(-1)" aria-label="-">−</button><span id="f_qty">${wsOf(p)?wsOf(p).min:1}</span><button type="button" onclick="bumpQty(1)" aria-label="+">+</button>${wsOf(p)?'<button type="button" onclick="bumpQty(10)" aria-label="+10" style="width:52px;font-size:.85rem">+10</button>':''}</div>
         </div>
       </div>`}
 
-      ${discTiers(p).length?`<div class="zdisc" id="f_discBox"><div class="zdt">${dt('title')}</div>
+      ${(!wsOf(p) && discTiers(p).length)?`<div class="zdisc" id="f_discBox"><div class="zdt">${dt('title')}</div>
         <div class="zdchips">${discTiers(p).map((x,i)=>`<span class="zdchip" id="f_dc${i}" data-on=""><b>${x.min}+</b> −${x.pct}%</span>`).join('')}</div>
         <div class="zdmsg" id="f_discMsg"></div></div>`:''}
 
       <div class="ofm-sum">
-        <div class="row"><span class="muted">${t('subtotal')}</span><b class="price" id="s_sub">${money(p.price)}</b></div>
+        <div class="row"><span class="muted">${t('subtotal')}</span><b class="price" id="s_sub">${money(unitOf(p))}</b></div>
         <div class="row" id="s_discRow" style="display:none"><span class="muted">${dt('row')} <b id="s_discPct"></b></span><b class="price" id="s_disc" style="color:#16a34a">—</b></div>
         <div class="row"><span class="muted">${t('shipping')}</span><b class="price" id="s_ship">—</b></div>
-        <div class="row tot"><span style="font-weight:900">${t('total')}</span><b class="price" id="s_total" style="color:var(--accent)">${money(p.price)}</b></div>
+        <div class="row tot"><span style="font-weight:900">${t('total')}</span><b class="price" id="s_total" style="color:var(--accent)">${money(unitOf(p))}</b></div>
       </div>
 
       <input type="text" id="f_hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;top:0;inset-inline-start:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden">
@@ -2101,9 +2145,9 @@ function orderFormHtml(p){
   </form>`;
 }
 let QTY=1;
-function bumpQty(n){ QTY=Math.max(1,Math.min(99,QTY+n)); const e=document.getElementById('f_qty'); if(e) e.textContent=QTY; recalc(); }
+function bumpQty(n){ const _w=wsOf(byId(S.productId)); QTY=Math.max(_w?_w.min:1,Math.min(_w?500:99,QTY+n)); const e=document.getElementById('f_qty'); if(e) e.textContent=QTY; recalc(); }
 function wireOrderForm(){
-  { const _p=byId(S.productId), _n=pColors(_p).length; CQ=[]; QTY=_n?0:1; } SEL_COLOR=null; SEL_SIZE=null; COLOR_IMG=-1;
+  { const _p=byId(S.productId), _n=pColors(_p).length; CQ=[]; QTY=_n?0:(wsOf(_p)?wsOf(_p).min:1); } SEL_COLOR=null; SEL_SIZE=null; COLOR_IMG=-1;
   const w=document.getElementById('f_wilaya'); if(!w) return;
   const _f=document.getElementById('orderForm');
   LEAD_DONE=false; LEAD_LAST=''; LEAD_START=null; LEAD_ERRKEY=''; ORDER_T0=Date.now(); ORDER_BUSY=false;
@@ -2118,7 +2162,7 @@ function wireOrderForm(){
     document.getElementById('rc_desk').dataset.on = r.form.dtype.value==='desk'?'1':'';
     fillCommunes(); recalc();
   }));
-  fillCommunes(); recalc();
+  fillCommunes(); recalc(); wsPrefill();
 }
 function recalc(){
   const p=byId(S.productId); if(!p) return;
@@ -2128,7 +2172,7 @@ function recalc(){
   const pm=v=>v==null?'—':money(v);
   if(wc){ h.textContent=pm(shipFor(wc,'home')); dk.textContent=pm(shipFor(wc,'desk')); }
   else { h.textContent='—'; dk.textContent='—'; }
-  const gross=p.price*QTY, pct=discPct(p,QTY), dsc=discAmt(p,QTY), sub=gross-dsc, ship=wc?(shipFor(wc,type)||0):0;
+  const _W=wsOf(p), gross=unitOf(p)*QTY, pct=_W?0:discPct(p,QTY), dsc=_W?0:discAmt(p,QTY), sub=gross-dsc, ship=wc?(shipFor(wc,type)||0):0;
   document.getElementById('s_sub').textContent=money(gross);
   { const r=document.getElementById('s_discRow'); if(r){ r.style.display=dsc>0?'flex':'none';
       document.getElementById('s_discPct').textContent=dsc>0?`(−${pct}%)`:'';
@@ -2164,11 +2208,12 @@ async function submitOrder(pid){
   if(ss.length && SEL_SIZE==null){ leadSave('size'); const e=document.getElementById('f_sizeGrp'); e.classList.add('err'); e.scrollIntoView({block:'center',behavior:'smooth'}); return toast(t('pickSizeReq')); }
   const type=document.querySelector('input[name="dtype"]:checked')?.value||'home';
   const row=DZ.find(x=>String(x[0])===String(wc));
-  const ship=shipFor(wc,type), _dp=discPct(p,QTY), _da=discAmt(p,QTY), sub=p.price*QTY-_da;
+  const _W=wsOf(p), ship=shipFor(wc,type), _dp=_W?0:discPct(p,QTY), _da=_W?0:discAmt(p,QTY), sub=unitOf(p)*QTY-_da;
+  if(_W && QTY<_W.min) return toast(wt('minErr').replace('{n}',_W.min));
   if(ship==null){ leadSave('noPrice'); return toast(t('noPrice')); }
   /* منع التكرار: نفس الرقم + نفس المنتج خلال 6 ساعات، وحد أقصى 4 طلبات لكل جهاز يومياً */
   const recent=znRecent(), key=phone+'|'+p.id;
-  if(!S.admin){
+  if(!S.admin && !S.ws){
     if(recent.some(r=>r.k===key && Date.now()-r.t<216e5)) return toast(t('dupOrder'));
     if(recent.length>=4) return toast(t('limitOrd'));
   }
@@ -2179,12 +2224,13 @@ async function submitOrder(pid){
   S._addErr=''; let order=null;
   try{
     order=await addOrder({
-      productId:p.id, productName:L(p.name), unitPrice:p.price, qty:QTY,
+      productId:p.id, productName:L(p.name), unitPrice:unitOf(p), qty:QTY,
       color:cs.length?cs.map((c,k)=>(CQ[k]>0)?(c.name+' ×'+CQ[k]):'').filter(Boolean).join('، '):'', size:ss.length?ss[SEL_SIZE]:'',
       customer:g('f_name',80), phone, phone2:'',
       wilayaCode:Number(wc), wilaya:row?row[2]:'', wilayaAr:row?row[1]:'',
       commune:_commune, address:_addr, notes:'',
-      deliveryType:type, carrier:(activeCarrier()||{}).name||'', shipping:ship, subtotal:sub, total:sub+ship, discountPct:_dp, discountAmt:_da, lang:LANG
+      deliveryType:type, carrier:(activeCarrier()||{}).name||'', shipping:ship, subtotal:sub, total:sub+ship, discountPct:_dp, discountAmt:_da, lang:LANG,
+      ...(_W?{wholesale:true, wsUid:S.ws.uid, wsName:(S.ws.company||S.ws.name||'').slice(0,100)}:{})
     }, true);
   }catch(e){ order=null; }
   if(!order){   // لم يُحفظ الطلب فعلاً: لا نُظهر نجاحاً كاذباً، ويبقى الزبون في «غير مكتملة» ليتصل به الأدمن
@@ -2261,7 +2307,7 @@ function viewAdmin(){
       <button class="btn btn-primary" style="width:100%; margin-top:12px" onclick="tryLogin()">${t('login')}</button>
       <button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="go('home')">${t('back')}</button>
     </div>`;
-  const tabs=[["products",t('tabProducts')],["orders",t('tabOrders')+' ('+S.orders.filter(o=>o.status==='pending'||o.status==='confirmed').length+')'],["leads",'📵 غير المكتملة ('+leadList().filter(l=>!l.hand).length+')'],["shipped",'🚚 المشحونة ('+S.orders.filter(o=>o.status==='shipped').length+')'],["dash",'📊 الإحصائيات'],["acc",'📈 إحصائيات دقيقة'],["returns",'↩ الملغاة ('+S.orders.filter(o=>o.status==='cancelled').length+')'],["shipping",t('tabShipping')],["integ","🔌 ربط التوصيل (API)"],["ai",t('tabAI')],["settings",t('tabSettings')]];
+  const tabs=[["products",t('tabProducts')],["orders",t('tabOrders')+' ('+S.orders.filter(o=>o.status==='pending'||o.status==='confirmed').length+')'],["leads",'📵 غير المكتملة ('+leadList().filter(l=>!l.hand).length+')'],["shipped",'🚚 المشحونة ('+S.orders.filter(o=>o.status==='shipped').length+')'],["dash",'📊 الإحصائيات'],["acc",'📈 إحصائيات دقيقة'],["returns",'↩ الملغاة ('+S.orders.filter(o=>o.status==='cancelled').length+')'],["ws",'🏪 تجار الجملة ('+((S.wsAdm.list||[]).length)+')'],["shipping",t('tabShipping')],["integ","🔌 ربط التوصيل (API)"],["ai",t('tabAI')],["settings",t('tabSettings')]];
   return `
   <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px">
     <h1 style="font-size:1.35rem">${t('admin')}</h1>
@@ -2274,13 +2320,13 @@ function viewAdmin(){
   <div class="tabs" style="margin-bottom:18px">
     ${tabs.map(([k,lbl])=>`<button aria-selected="${S.tab===k}" onclick="S.tab='${k}';render();colexSync(false,true)">${lbl}</button>`).join('')}
   </div>
-  ${S.tab==='products'?tabProducts():S.tab==='orders'?tabOrders():S.tab==='leads'?tabLeads():S.tab==='shipped'?tabShipped():S.tab==='dash'?tabDash():S.tab==='acc'?tabAcc():S.tab==='returns'?tabReturns():S.tab==='shipping'?tabShipping():S.tab==='integ'?tabInteg():S.tab==='ai'?tabAI():tabSettings()}`;
+  ${S.tab==='products'?tabProducts():S.tab==='orders'?tabOrders():S.tab==='leads'?tabLeads():S.tab==='shipped'?tabShipped():S.tab==='dash'?tabDash():S.tab==='acc'?tabAcc():S.tab==='returns'?tabReturns():S.tab==='ws'?tabWholesale():S.tab==='shipping'?tabShipping():S.tab==='integ'?tabInteg():S.tab==='ai'?tabAI():tabSettings()}`;
 }
 let _tap=0,_tt;
 function logoTap(){ _tap++; clearTimeout(_tt); _tt=setTimeout(()=>{_tap=0;},1500); if(_tap>=5){ _tap=0; go('admin'); } else go('home'); }
 function enterAdmin(){
   if(S.admin) return;
-  S.admin=true; integLoad(); if(S.view==='admin') render();
+  S.admin=true; integLoad(); wsAdminLoad(); if(S.view==='admin') render();
   if(DB){ loadOrders().then(()=>{ if(S.view==='admin') render(); colexSync(true,true); redLoad().then(()=>{ redSync(); if(S.view==='admin') render(); }); }); subscribe(); }
 }
 async function tryLogin(){
@@ -2292,7 +2338,7 @@ async function tryLogin(){
   } else if(DEFAULT_SETTINGS.adminPass && !cloudConfigured() && pass===DEFAULT_SETTINGS.adminPass){ enterAdmin(); }       // local-only mode (no cloud)
   else toast(t('wrongPass'));
 }
-function logout(){ S.admin=false; if(window.FB&&FB.signOut) FB.signOut().catch(()=>{}); go('home'); }
+function logout(){ S.admin=false; S.wsAdm={prices:{},list:[],loaded:false,err:''}; if(window.FB&&FB.signOut) FB.signOut().catch(()=>{}); go('home'); }
 
 /* ---- products tab ---- */
 function tabProducts(){
@@ -2306,7 +2352,7 @@ function tabProducts(){
       <td><img loading="lazy" ${ia((p.images&&p.images[0])||ph('ZN',150),120)} style="width:46px;height:46px;border-radius:12px;object-fit:cover"></td>
       <td><b>${esc(L(p.name))}</b><div class="muted" style="font-size:.74rem">${esc(p.id)}</div></td>
       <td><span class="badge">${catIcon(p.category)} ${esc(catLabel(p.category)||catLabel('other'))}</span></td>
-      <td class="price">${money(p.price)}${p.oldPrice?`<div class="muted strike" style="font-size:.72rem">${money(p.oldPrice)}</div>`:''}</td>
+      <td class="price">${money(p.price)}${p.oldPrice?`<div class="muted strike" style="font-size:.72rem">${money(p.oldPrice)}</div>`:''}${S.wsAdm.prices[p.id]?`<div class="badge badge-accent" style="margin-top:4px">🏪 ${money(S.wsAdm.prices[p.id].price)}</div>`:''}</td>
       <td>${p.stock??'—'}</td>
       <td><input type="radio" name="feat" ${S.settings.featuredId===p.id?'checked':''} onchange="setFeatured('${p.id}')" style="accent-color:var(--brand)"></td>
       <td><input type="checkbox" ${p.active!==false?'checked':''} onchange="toggleActive('${p.id}',this.checked)" style="accent-color:var(--brand)"></td>
@@ -2342,6 +2388,14 @@ function openProduct(id){
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
         <div><label class="lbl">${t('stock')}</label><input class="field" id="d_stock" type="number" min="0" value="${p.stock||0}"></div>
         <div><label class="lbl">${t('sold')}</label><input class="field" id="d_sold" type="number" min="0" value="${p.sold||0}"></div>
+      </div>
+      <div class="zvbox">
+        <div class="lbl">🏪 سعر الجملة — خاص بالتجار المعتمدين ولا يراه أي زائر آخر</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
+          <div><label class="lbl">السعر (دج)</label><input class="field" id="d_wsPrice" type="number" min="0" placeholder="0 = بدون سعر جملة"></div>
+          <div><label class="lbl">الحد الأدنى للكمية</label><input class="field" id="d_wsMin" type="number" min="1" value="1"></div>
+        </div>
+        <div class="muted" style="font-size:.76rem; margin-top:6px">يُحفظ في مجموعة محمية منفصلة عن المنتج العام. اتركه 0 لإخفاء المنتج من أسعار الجملة.</div>
       </div>
       <div><label class="lbl">🏬 مرجع المنتج في مخزون Colex (للإرسال من المخزون)</label><input class="field" id="d_colexRef" dir="ltr" maxlength="100" placeholder="REF / SKU" value="${esc(p.colexRef||'')}"></div>
       <div><label class="lbl">${t('category')}</label>
@@ -2388,6 +2442,7 @@ function openProduct(id){
       <button class="btn btn-ghost" onclick="closeModal()">${t('cancel')}</button>
     </div>
   </div></div>`;
+  wsFillEditor(id);
 }
 function colorRowsHtml(){
   const imgs=DRAFT.images||[];
@@ -2500,6 +2555,7 @@ async function commitProduct(id){
   if(p.sizesOn && !p.sizes.length) return toast(t('needSizes'));
   const nid=await saveProduct(p);
   if(!nid) return;   // فشل الحفظ في السحابة: أبقِ النافذة مفتوحة
+  await wsSavePrice(nid);
   if(!DB){ /* local list already updated */ }
   else { const i=S.products.findIndex(x=>x.id===nid); const rec={...p,id:nid};
          if(i>=0) S.products[i]=rec; else S.products.push(rec); }
@@ -2622,7 +2678,7 @@ function searchMatch(o,q){
   return [o.ref,o.id,o.customer,o.phone,o.colexTracking,o.wilaya,o.commune,o.productName].join(' ').toLowerCase().includes(q);
 }
 function cust(o){
-  return `<b>${esc(o.customer)}</b>${redBadge(o)}<div><a href="tel:${esc(o.phone)}" style="font-size:.8rem;color:var(--brand)">${esc(o.phone)}</a></div>
+  return `<b>${esc(o.customer)}</b>${redBadge(o)}${o.wholesale?`<span class="badge badge-accent" style="margin-inline-start:6px">🏪 جملة${o.wsName?' · '+esc(o.wsName):''}</span>`:''}<div><a href="tel:${esc(o.phone)}" style="font-size:.8rem;color:var(--brand)">${esc(o.phone)}</a></div>
     <a class="muted" style="font-size:.74rem" target="_blank" rel="noopener" href="https://wa.me/213${esc(String(o.phone).replace(/^0/,''))}">WhatsApp</a>`;
 }
 function prodCell(o){
@@ -3786,6 +3842,262 @@ function toggleTheme(){
 }
 function wireAdmin(){ const p=document.getElementById('a_pass'); if(p) p.focus(); }
 
+/* ===================== 🏪 تجار الجملة (Wholesale) =====================
+   أسعار الجملة لا تُحفظ في مستند المنتج العام أبداً: مجموعة wholesalePrices محمية بقواعد Firestore
+   ولا يقرأها إلا الأدمن أو تاجر جملة معتمد (مستند wholesalers/{uid} فيه active:true). */
+const WS_T={
+ ar:{foot:'🏪 تجار الجملة',pill:'🏪 جملة',title:'بوابة تجار الجملة',sub:'أسعار حصرية للتجار المعتمدين فقط',loginT:'دخول التاجر',email:'البريد الإلكتروني',pass:'كلمة السر',login:'دخول',logout:'تسجيل الخروج',forgot:'نسيت كلمة السر؟',resetSent:'تم إرسال رابط إعادة التعيين إلى بريدك',wrong:'بيانات الدخول غير صحيحة',denied:'هذا الحساب غير مفعّل كتاجر جملة. تواصل معنا لتفعيله.',hello:'مرحباً',joinT:'لست مسجّلاً بعد؟',joinP:'تُفتح حسابات الجملة يدوياً بعد التحقق من هويتك التجارية.',s1:'راسلنا عبر واتساب',s2:'نتحقق من هويتك التجارية',s3:'نفعّل حسابك ونرسل لك بيانات الدخول',joinBtn:'اطلب فتح حساب عبر واتساب',joinMsg:'السلام عليكم، أريد فتح حساب تاجر جملة في ZoubirNasriShop.',b1:'أسعار جملة حصرية',b2:'توصيل إلى 69 ولاية',b3:'الدفع عند الاستلام',b4:'دعم مباشر عبر واتساب',acct:'حسابك',ready:'منتج بسعر الجملة',browse:'تصفّح المنتجات',wsPrice:'سعر الجملة',retail:'سعر التجزئة',minQ:'الحد الأدنى',minErr:'الحد الأدنى لهذا المنتج {n} قطعة',banner:'أنت تتصفح بأسعار الجملة',noWs:'سعر الجملة غير متوفر لهذا المنتج — يُعرض سعر التجزئة',ctaT:'تاجر جملة؟',ctaP:'سجّل الدخول لرؤية أسعار الجملة.',ctaB:'بوابة التجار'},
+ fr:{foot:'🏪 Grossistes',pill:'🏪 Gros',title:'Espace grossistes',sub:'Prix exclusifs pour les professionnels agréés',loginT:'Connexion grossiste',email:'E-mail',pass:'Mot de passe',login:'Connexion',logout:'Déconnexion',forgot:'Mot de passe oublié ?',resetSent:'Lien de réinitialisation envoyé',wrong:'Identifiants incorrects',denied:"Ce compte n'est pas activé en tant que grossiste. Contactez-nous.",hello:'Bonjour',joinT:'Pas encore inscrit ?',joinP:"Les comptes grossistes sont ouverts manuellement après vérification de votre identité commerciale.",s1:'Écrivez-nous sur WhatsApp',s2:'Nous vérifions votre identité commerciale',s3:'Nous activons votre compte et vous envoyons vos accès',joinBtn:'Demander un compte via WhatsApp',joinMsg:'Bonjour, je souhaite ouvrir un compte grossiste sur ZoubirNasriShop.',b1:'Prix de gros exclusifs',b2:'Livraison dans 69 wilayas',b3:'Paiement à la livraison',b4:'Support direct WhatsApp',acct:'Votre compte',ready:'produits au prix de gros',browse:'Voir les produits',wsPrice:'Prix de gros',retail:'Prix détail',minQ:'Minimum',minErr:'Minimum pour ce produit : {n} pièces',banner:'Vous voyez les prix de gros',noWs:"Pas de prix de gros pour ce produit — prix détail affiché",ctaT:'Grossiste ?',ctaP:'Connectez-vous pour voir les prix de gros.',ctaB:'Espace pro'},
+ en:{foot:'🏪 Wholesale',pill:'🏪 Wholesale',title:'Wholesale portal',sub:'Exclusive prices for approved traders only',loginT:'Trader login',email:'Email',pass:'Password',login:'Sign in',logout:'Sign out',forgot:'Forgot password?',resetSent:'Reset link sent to your email',wrong:'Incorrect credentials',denied:'This account is not enabled for wholesale. Please contact us.',hello:'Hello',joinT:'Not registered yet?',joinP:'Wholesale accounts are opened manually after we verify your business identity.',s1:'Message us on WhatsApp',s2:'We verify your business identity',s3:'We activate your account and send your login',joinBtn:'Request an account on WhatsApp',joinMsg:'Hello, I would like to open a wholesale account at ZoubirNasriShop.',b1:'Exclusive wholesale prices',b2:'Delivery to 69 wilayas',b3:'Cash on delivery',b4:'Direct WhatsApp support',acct:'Your account',ready:'products at wholesale price',browse:'Browse products',wsPrice:'Wholesale price',retail:'Retail price',minQ:'Minimum',minErr:'Minimum for this product: {n} pcs',banner:'You are viewing wholesale prices',noWs:'No wholesale price for this product — retail price shown',ctaT:'Wholesaler?',ctaP:'Sign in to see wholesale prices.',ctaB:'Trader portal'}
+};
+const wt=k=>(WS_T[LANG]||WS_T.ar)[k]||WS_T.ar[k]||k;
+const wsOf=p=>(S.ws&&p&&S.ws.prices[p.id])||null;
+const unitOf=p=>{ const w=wsOf(p); return w?w.price:(Number(p.price)||0); };
+function priceHtml(p,fs,fo){
+  const w=wsOf(p);
+  if(w) return `<span class="price ws-price" style="font-size:${fs}">${money(w.price)}</span><span class="ws-tag">${esc(wt('wsPrice'))}</span><span class="strike price" style="font-size:${fo}" title="${esc(wt('retail'))}">${money(p.price)}</span>${w.min>1?`<div class="ws-min">📦 ${esc(wt('minQ'))}: ${w.min}</div>`:''}`;
+  return `<span class="price" style="color:var(--accent); font-size:${fs}">${money(p.price)}</span>${p.oldPrice?`<span class="strike price" style="font-size:${fo}">${money(p.oldPrice)}</span>`:''}`;
+}
+function wsBanner(p){
+  if(!S.ws) return '';
+  const w=wsOf(p);
+  return `<div class="ws-banner">${w?`🏪 <b>${esc(wt('banner'))}</b>${w.min>1?` · ${esc(wt('minQ'))}: <b>${w.min}</b>`:''}`:`ℹ️ ${esc(wt('noWs'))}`}</div>`;
+}
+function wsHomeBand(){
+  if(S.ws) return `<div class="ws-band on"><span>🏪 <b>${esc(wt('banner'))}</b></span><span>${esc(S.ws.company||S.ws.name)}</span></div>`;
+  return `<div class="ws-band"><span>🏪 <b>${esc(wt('ctaT'))}</b> ${esc(wt('ctaP'))}</span><button class="btn btn-sm btn-ghost" onclick="go('wholesale')">${esc(wt('ctaB'))}</button></div>`;
+}
+function wsPaintChrome(){
+  const b=document.getElementById('wsPill');
+  if(b){ if(S.ws){ b.hidden=false; b.textContent=wt('pill')+' · '+(S.ws.name||''); } else b.hidden=true; }
+  document.querySelectorAll('[data-wsi]').forEach(e=>{ e.textContent=wt(e.dataset.wsi); });
+}
+function wsRefresh(){
+  wsPaintChrome();
+  if(!S.ready) return;
+  if(S.view==='product'){ if(!typing()) render(); else { try{ recalc(); }catch(e){} } }
+  else if(S.view==='home'||S.view==='wholesale') render();
+}
+let _wsBusy=null;
+async function wsEnter(u){
+  if(!DB || (S.ws && S.ws.uid===u.uid)) return;
+  if(_wsBusy) return _wsBusy;
+  return _wsBusy=(async()=>{
+    try{
+      const w=await DB.doc('wholesalers/'+u.uid).get(), wd=w.exists?w.data():null;
+      if(!wd || wd.active!==true){
+        S._wsDenied=true; try{ localStorage.removeItem('zn_ws'); }catch(e){}
+        try{ FB.signOut().catch(()=>{}); }catch(e){}
+        if(S.view==='wholesale') render();
+        return;
+      }
+      const ps=await DB.collection('wholesalePrices').get(), prices={};
+      ps.docs.forEach(d=>{ const x=d.data()||{}, pr=Number(x.price); if(pr>0 && okId(d.id)) prices[d.id]={price:pr, min:Math.max(1,Math.floor(Number(x.minQty))||1)}; });
+      S.ws={uid:u.uid, name:String(wd.name||'').slice(0,80), company:String(wd.company||'').slice(0,100), phone:String(wd.phone||'').slice(0,20), prices};
+      S._wsDenied=false;
+      try{ localStorage.setItem('zn_ws','1'); }catch(e){}
+      wsRefresh();
+    }catch(e){
+      console.warn('wholesale session failed',e);
+      if(e && e.code==='permission-denied'){ try{ FB.signOut().catch(()=>{}); }catch(_){} }
+    }finally{ _wsBusy=null; }
+  })();
+}
+function wsClear(){
+  try{ localStorage.removeItem('zn_ws'); }catch(e){}
+  if(!S.ws){ wsPaintChrome(); return; }
+  S.ws=null; wsRefresh();
+}
+async function wsLogin(){
+  const em=(document.getElementById('ws_email')?.value||'').trim(), pw=document.getElementById('ws_pass')?.value||'';
+  if(!em||!pw) return toast(t('required'));
+  if(!(S.cloud && window.FB && FB.signIn)) return toast('⚠︎ '+t('cloudOff'));
+  const btn=document.getElementById('ws_btn'); if(btn) btn.disabled=true;
+  wireAuth(); S._wsDenied=false;
+  try{
+    await FB.signIn(em,pw);
+    for(let i=0;i<40 && !S.ws && !S.admin && !S._wsDenied;i++) await new Promise(r=>setTimeout(r,200));
+    if(S.admin){ go('admin'); return; }
+    if(S.ws){ toast('✅ '+wt('hello')+' '+S.ws.name); go('home'); }
+    else if(S._wsDenied) toast(wt('denied'));
+  }catch(e){ console.warn(e); toast(wt('wrong')); }
+  finally{ if(btn) btn.disabled=false; }
+}
+async function wsForgot(){
+  const em=(document.getElementById('ws_email')?.value||'').trim();
+  if(!em) return toast(wt('email'));
+  try{ await FB.resetPassword(em); toast('✅ '+wt('resetSent')); }catch(e){ toast(wt('resetSent')); }   // نفس الرسالة دائماً: لا نكشف وجود الحساب
+}
+function wsLogout(){ S.ws=null; try{ localStorage.removeItem('zn_ws'); }catch(e){} try{ FB.signOut().catch(()=>{}); }catch(e){} wsPaintChrome(); go('home'); }
+function wsPrefill(){
+  if(!S.ws) return;
+  const n=document.getElementById('f_name'), p=document.getElementById('f_phone');
+  if(n && !n.value) n.value=S.ws.name||'';
+  if(p && !p.value && S.ws.phone) p.value=S.ws.phone;
+}
+function viewWholesale(){
+  const wa=esc(S.settings.whatsapp||'213542248858');
+  if(S.ws){
+    const n=Object.keys(S.ws.prices).filter(id=>{ const p=byId(id); return p&&p.active!==false; }).length;
+    return `<div class="ws-portal"><div class="card ws-acct">
+      <div class="ws-ic">🏪</div>
+      <h1>${esc(wt('hello'))} ${esc(S.ws.name)}</h1>
+      ${S.ws.company?`<p class="muted" style="margin:0">${esc(S.ws.company)}</p>`:''}
+      <div class="ws-count"><b>${n}</b><span>${esc(wt('ready'))}</span></div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="go('home')">${esc(wt('browse'))}</button>
+        <a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/${wa}">WhatsApp</a>
+        <button class="btn btn-ghost" onclick="wsLogout()">${esc(wt('logout'))}</button>
+      </div></div></div>`;
+  }
+  const msg=encodeURIComponent(wt('joinMsg'));
+  return `<div class="ws-portal">
+    <div class="ws-hero"><div class="ws-ic">🏪</div><h1>${esc(wt('title'))}</h1><p>${esc(wt('sub'))}</p>
+      <div class="ws-bens"><span>✔ ${esc(wt('b1'))}</span><span>✔ ${esc(wt('b2'))}</span><span>✔ ${esc(wt('b3'))}</span><span>✔ ${esc(wt('b4'))}</span></div></div>
+    <div class="ws-cols">
+      <form class="card ws-box" onsubmit="wsLogin();return false">
+        <h2>${esc(wt('loginT'))}</h2>
+        <input class="field" id="ws_email" type="email" autocomplete="username" dir="ltr" placeholder="${esc(wt('email'))}">
+        <input class="field" id="ws_pass" type="password" autocomplete="current-password" dir="ltr" placeholder="${esc(wt('pass'))}">
+        <button class="btn btn-primary" id="ws_btn" type="submit" style="width:100%">${esc(wt('login'))}</button>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="wsForgot()" style="align-self:center">${esc(wt('forgot'))}</button>
+        ${S._wsDenied?`<div class="ws-err">${esc(wt('denied'))}</div>`:''}
+      </form>
+      <div class="card ws-box">
+        <h2>${esc(wt('joinT'))}</h2><p class="muted" style="margin:0">${esc(wt('joinP'))}</p>
+        <ol class="ws-steps"><li>${esc(wt('s1'))}</li><li>${esc(wt('s2'))}</li><li>${esc(wt('s3'))}</li></ol>
+        <a class="btn btn-accent" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${msg}" style="width:100%; text-align:center">${esc(wt('joinBtn'))}</a>
+      </div>
+    </div></div>`;
+}
+
+/* ---------- لوحة الأدمن: إدارة التجار وأسعار الجملة ---------- */
+async function wsAdminLoad(){
+  if(!DB || !S.admin) return;
+  try{
+    const [a,b]=await Promise.all([DB.collection('wholesalers').get(), DB.collection('wholesalePrices').get()]);
+    S.wsAdm.list=a.docs.map(d=>({uid:d.id,...d.data()})).sort((x,y)=>String(y.createdAt||'').localeCompare(String(x.createdAt||'')));
+    S.wsAdm.prices={}; b.docs.forEach(d=>{ S.wsAdm.prices[d.id]=d.data(); });
+    S.wsAdm.loaded=true; S.wsAdm.err='';
+    if(S.view==='admin' && !typing()) render();
+  }catch(e){
+    console.warn('wholesale admin load failed — publish the new firestore.rules',e);
+    S.wsAdm.err=String(e.code||e.message);
+    if(S.view==='admin' && S.tab==='ws') render();
+  }
+}
+function wsGenPass(){
+  const cs='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', a=new Uint32Array(10); crypto.getRandomValues(a);
+  const e=document.getElementById('ws_pw'); if(e){ e.value=Array.from(a,x=>cs[x%cs.length]).join(''); e.type='text'; }
+}
+function tabWholesale(){
+  const W=S.wsAdm, list=W.list||[], act=list.filter(x=>x.active===true).length, nP=Object.keys(W.prices||{}).length;
+  const stats=[['🏪','عدد التجار',list.length,'var(--brand)'],['✅','حسابات نشطة',act,'#0B7A3B'],['🏷️','منتجات بسعر جملة',nP,'#1449C7']];
+  return `
+  <div class="stat-grid">${stats.map(([i,l,v,c])=>`<div class="stat-card" style="--stat-c:${c}"><span class="stat-icon">${i}</span><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`).join('')}</div>
+  ${W.err?`<div class="card" style="padding:14px; margin-bottom:14px; border-color:#C81E3A; color:#C81E3A">⚠︎ تعذّر تحميل بيانات الجملة (${esc(W.err)}) — انشر ملف firestore.rules الجديد في Firebase Console ثم أعد تحميل الصفحة.</div>`:''}
+  <div class="card" style="padding:18px; margin-bottom:16px">
+    <h2 style="font-size:1.05rem; margin-bottom:4px">➕ إضافة تاجر جملة جديد</h2>
+    <p class="muted" style="font-size:.82rem; margin:0 0 12px">أضف التاجر بعد التأكد من هويته فقط. سيدخل من «بوابة تجار الجملة» بالبريد وكلمة السر أدناه.</p>
+    <div class="ws-form">
+      <div><label class="lbl">الاسم الكامل *</label><input class="field" id="ws_n" maxlength="80"></div>
+      <div><label class="lbl">اسم المحل / الشركة</label><input class="field" id="ws_c" maxlength="100"></div>
+      <div><label class="lbl">الهاتف *</label><input class="field" id="ws_p" dir="ltr" inputmode="tel" maxlength="20"></div>
+      <div><label class="lbl">الولاية / المدينة</label><input class="field" id="ws_w" maxlength="60"></div>
+      <div><label class="lbl">البريد الإلكتروني (للدخول) *</label><input class="field" id="ws_e" type="email" dir="ltr" maxlength="120"></div>
+      <div><label class="lbl">كلمة السر المؤقتة * (8 أحرف على الأقل)</label>
+        <div style="display:flex; gap:8px"><input class="field" id="ws_pw" type="text" dir="ltr" maxlength="60" autocomplete="off"><button type="button" class="btn btn-ghost btn-sm" onclick="wsGenPass()">🎲</button></div></div>
+      <div style="grid-column:1/-1"><label class="lbl">ملاحظة التحقق (كيف تأكدت من هويته؟)</label><input class="field" id="ws_note" maxlength="300" placeholder="سجل تجاري، زيارة المحل، مكالمة فيديو…"></div>
+    </div>
+    <button class="btn btn-primary" id="ws_add" style="margin-top:14px" onclick="wsCreate()">إنشاء حساب التاجر</button>
+  </div>
+  <div class="card scroll-x" style="padding:6px 12px"><table class="tbl">
+    <thead><tr><th>التاجر</th><th>الهاتف</th><th>البريد</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+    <tbody>${list.map(w=>{ const ph=String(w.phone||''), wa=/^0[5-7]\d{8}$/.test(ph)?'https://wa.me/213'+ph.slice(1):''; return `<tr>
+      <td><b>${esc(w.name)}</b>${w.company?`<div class="muted" style="font-size:.76rem">🏬 ${esc(w.company)}${w.city?' · '+esc(w.city):''}</div>`:''}${w.note?`<div class="muted" style="font-size:.72rem">📝 ${esc(w.note)}</div>`:''}</td>
+      <td>${wa?`<a href="${wa}" target="_blank" rel="noopener" dir="ltr">${esc(ph)}</a>`:`<span dir="ltr">${esc(ph)}</span>`}</td>
+      <td dir="ltr" style="font-size:.8rem">${esc(w.email||'')}</td>
+      <td style="font-size:.76rem">${fmtDT(w.createdAt)}</td>
+      <td>${w.active===true?'<span class="badge" style="background:#DCFCE7;color:#0B7A3B">✅ نشط</span>':'<span class="badge" style="background:#FEE2E2;color:#C81E3A">⛔ معطّل</span>'}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-sm btn-ghost" onclick="wsToggle('${esc(w.uid)}')">${w.active===true?'تعطيل':'تفعيل'}</button>
+        <button class="btn btn-sm btn-ghost" onclick="wsReset('${esc(w.uid)}')" title="إرسال رابط إعادة تعيين كلمة السر">📧</button>
+        <button class="btn btn-sm" style="background:var(--accent-soft); color:var(--accent)" onclick="wsDelete('${esc(w.uid)}')">${t('del')}</button>
+      </td></tr>`; }).join('')||`<tr><td colspan="6" class="muted" style="padding:24px">لا يوجد تجار جملة بعد.</td></tr>`}</tbody></table></div>
+  <p class="muted" style="font-size:.78rem; margin-top:10px">💡 أسعار الجملة تُحدَّد لكل منتج من نافذة تعديل المنتج (قسم 🏪 سعر الجملة).</p>`;
+}
+async function wsCreate(){
+  const v=id=>(document.getElementById(id)?.value||'').trim();
+  const rec={name:v('ws_n').slice(0,80), company:v('ws_c').slice(0,100), phone:v('ws_p').replace(/[^\d+]/g,'').slice(0,20), city:v('ws_w').slice(0,60),
+    email:v('ws_e').toLowerCase().slice(0,120), note:v('ws_note').slice(0,300), active:true, createdAt:new Date().toISOString()};
+  const pw=v('ws_pw');
+  if(!rec.name||!rec.email||!rec.phone) return toast(t('required'));
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rec.email)) return toast('⚠︎ بريد إلكتروني غير صالح');
+  if(pw.length<8) return toast('⚠︎ كلمة السر 8 أحرف على الأقل');
+  if((S.wsAdm.list||[]).some(x=>String(x.email).toLowerCase()===rec.email)) return toast('⚠︎ هذا البريد مسجّل مسبقاً كتاجر');
+  if(!(DB && window.FB && FB.createUser)) return toast('⚠︎ '+t('cloudOff'));
+  const btn=document.getElementById('ws_add'); if(btn) btn.disabled=true;
+  try{
+    const uid=await FB.createUser(rec.email,pw);
+    await DB.doc('wholesalers/'+uid).set(rec);
+    S.wsAdm.list.unshift({uid,...rec});
+    render(); wsShowCreds(rec,pw);
+  }catch(e){
+    console.warn(e);
+    toast('⚠︎ '+(e.code==='auth/email-already-in-use'?'هذا البريد مستعمل في حساب آخر (بكلمة سر مختلفة)':e.code==='permission-denied'?'تم إنشاء الحساب لكن Firestore رفض الحفظ — انشر firestore.rules الجديد':(e.code||e.message)));
+  }finally{ const b=document.getElementById('ws_add'); if(b) b.disabled=false; }
+}
+function wsShowCreds(rec,pw){
+  const url=location.origin+location.pathname+'#wholesale';
+  const txt=`مرحباً ${rec.name}،\nتم تفعيل حسابك كتاجر جملة في ZoubirNasriShop ✅\nالرابط: ${url}\nالبريد: ${rec.email}\nكلمة السر: ${pw}`;
+  const wa=/^0[5-7]\d{8}$/.test(rec.phone)?'https://wa.me/213'+rec.phone.slice(1)+'?text='+encodeURIComponent(txt):'';
+  window._wsTxt=txt;
+  document.getElementById('modalHost').innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="modal-panel" style="padding:24px">
+    <h2 style="font-size:1.15rem; margin-bottom:6px">✅ تم إنشاء حساب التاجر</h2>
+    <p class="muted" style="font-size:.84rem; margin:0 0 12px">كلمة السر تظهر هنا مرة واحدة فقط ولا تُحفظ في أي مكان — أرسلها للتاجر الآن.</p>
+    <pre dir="auto" style="white-space:pre-wrap; background:var(--surface-2); border-radius:12px; padding:14px; font-size:.86rem; margin:0 0 14px">${esc(txt)}</pre>
+    <div style="display:flex; gap:10px; flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(window._wsTxt).then(()=>toast('✔'))">نسخ</button>
+      ${wa?`<a class="btn btn-primary" target="_blank" rel="noopener" href="${esc(wa)}">إرسال عبر واتساب</a>`:''}
+      <button class="btn btn-ghost" onclick="window._wsTxt='';closeModal()">إغلاق</button>
+    </div></div></div>`;
+}
+async function wsToggle(uid){
+  const w=S.wsAdm.list.find(x=>x.uid===uid); if(!w) return;
+  try{ await DB.doc('wholesalers/'+uid).update({active:!(w.active===true)}); w.active=!(w.active===true); toast(t('saved')); render(); }
+  catch(e){ toast('⚠︎ '+(e.code||e.message)); }
+}
+async function wsDelete(uid){
+  const w=S.wsAdm.list.find(x=>x.uid===uid); if(!w) return;
+  if(!confirm('حذف التاجر «'+w.name+'» نهائياً؟ سيفقد الوصول لأسعار الجملة فوراً.')) return;
+  try{ await DB.doc('wholesalers/'+uid).delete(); S.wsAdm.list=S.wsAdm.list.filter(x=>x.uid!==uid); toast(t('deleted')); render(); }
+  catch(e){ toast('⚠︎ '+(e.code||e.message)); }
+}
+async function wsReset(uid){
+  const w=S.wsAdm.list.find(x=>x.uid===uid); if(!w||!w.email) return;
+  try{ await FB.resetPassword(w.email); toast('✅ أُرسل رابط إعادة التعيين إلى '+w.email); }catch(e){ toast('⚠︎ '+(e.code||e.message)); }
+}
+/* حقول سعر الجملة داخل نافذة تعديل المنتج */
+async function wsFillEditor(id){
+  const pe=document.getElementById('d_wsPrice'), me=document.getElementById('d_wsMin'); if(!pe||!me) return;
+  if(!id){ pe.dataset.ready='1'; return; }
+  try{
+    let x=S.wsAdm.prices[id];
+    if(!x && DB){ const s=await DB.doc('wholesalePrices/'+id).get(); x=s.exists?s.data():null; }
+    if(x){ pe.value=Number(x.price)||''; me.value=Math.max(1,Number(x.minQty)||1); }
+    pe.dataset.ready='1';
+  }catch(e){ console.warn('wholesale price not loaded — saving will leave it untouched',e); }
+}
+async function wsSavePrice(id){
+  const pe=document.getElementById('d_wsPrice'), me=document.getElementById('d_wsMin');
+  if(!pe || pe.dataset.ready!=='1' || !DB) return;
+  const price=Math.round(Number(pe.value))||0, minQty=Math.max(1,Math.floor(Number(me.value))||1);
+  try{
+    if(price>0){ const rec={price,minQty,updatedAt:new Date().toISOString()}; await DB.doc('wholesalePrices/'+id).set(rec); S.wsAdm.prices[id]=rec; }
+    else { await DB.doc('wholesalePrices/'+id).delete(); delete S.wsAdm.prices[id]; }
+  }catch(e){ toast('⚠︎ لم يُحفظ سعر الجملة: '+(e.code||e.message)); }
+}
+
 /* ------------------------------- 8. Boot -------------------------------- */
 document.getElementById('yr').textContent=new Date().getFullYear();
 document.getElementById('langPill').addEventListener('click',e=>{
@@ -3799,6 +4111,7 @@ document.getElementById('tagline').textContent=t('tagline');
 (function(){
   const id=window.znPid();
   if(id){ S.view='product'; S.productId=id; }
+  else if(/^#(wholesale|jomla)$/.test(location.hash)){ S.view='wholesale'; }
 })();
 const _hadCache = cloudConfigured() && loadCache();
 if(_hadCache){ S.ready=true; S._sig=viewSig(); }
