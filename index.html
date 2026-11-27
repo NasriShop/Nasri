@@ -511,8 +511,14 @@ table.tbl th{background:var(--surface); position:sticky; top:0}
 .rank .rb{grid-column:1/-1; height:6px; border-radius:99px; background:var(--surface-2); overflow:hidden}
 .rank .rb i{display:block; height:100%; border-radius:99px; background:var(--brand)}
 /* ---- 🏪 تجار الجملة ---- */
-.ws-pill{border:0; cursor:pointer; background:var(--accent); color:#fff; border-radius:999px; padding:6px 14px; font:inherit; font-size:.78rem; font-weight:800; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ws-pill{border:0; cursor:pointer; color:#fff; border-radius:999px; padding:8px 16px; font:inherit; font-size:.82rem; font-weight:900; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  background:linear-gradient(135deg,var(--brand),var(--accent)); box-shadow:0 6px 16px -6px var(--brand); animation:wsGlow 2.8s ease-in-out infinite; transition:transform .15s}
+.ws-pill:hover{transform:translateY(-1px)}
+.ws-pill.on{background:var(--accent); animation:none; box-shadow:none}
 .ws-pill[hidden]{display:none}
+@keyframes wsGlow{0%,100%{box-shadow:0 6px 16px -6px var(--brand)}50%{box-shadow:0 6px 22px -2px var(--brand)}}
+@media (prefers-reduced-motion:reduce){.ws-pill{animation:none}}
+@media (max-width:480px){.ws-pill{padding:7px 10px; font-size:.7rem; max-width:128px} .topbar .wrap{gap:6px !important} .lang-pill button{padding:5px 7px}}
 .ws-price{color:var(--accent); font-weight:900}
 .ws-tag{background:var(--accent); color:#fff; border-radius:6px; padding:2px 8px; font-size:.68rem; font-weight:800}
 .ws-min{flex-basis:100%; font-size:.76rem; font-weight:700; color:var(--accent-ink)}
@@ -535,6 +541,22 @@ table.tbl th{background:var(--surface); position:sticky; top:0}
 .ws-count{display:flex; flex-direction:column; align-items:center; background:var(--accent-soft); color:var(--accent-ink); border-radius:16px; padding:12px 28px}
 .ws-count b{font-size:2rem; line-height:1.1}
 .ws-form{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px}
+/* ---- 🧩 خيارات بأسعار مختلفة ---- */
+.vpick{margin:0 0 18px}
+.vpick-t{font-weight:900; margin-bottom:8px; font-size:.95rem}.vpick-t em{color:#C81E3A; font-style:normal}
+.vgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:10px; border-radius:14px}
+.vpick.err .vgrid{outline:2px solid #C81E3A; outline-offset:4px}
+.vopt{position:relative; display:flex; flex-direction:column; align-items:center; gap:5px; padding:8px; border:2px solid var(--line); border-radius:14px; background:var(--surface); color:inherit; font:inherit; font-size:.82rem; cursor:pointer; text-align:center; transition:border-color .15s, box-shadow .15s}
+.vopt:hover{border-color:var(--brand)}
+.vopt[aria-pressed="true"]{border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft)}
+.vopt[aria-pressed="true"]::after{content:"✓"; position:absolute; top:6px; inset-inline-end:6px; width:22px; height:22px; border-radius:50%; background:var(--brand); color:#fff; font-size:.8rem; font-weight:900; display:grid; place-items:center}
+.vimg{width:100%; aspect-ratio:1; border-radius:10px; overflow:hidden; background:var(--surface-2); display:flex; align-items:center; justify-content:center}
+.vimg img{max-width:100%; max-height:100%; object-fit:contain}
+.vopt .vp{color:var(--accent); font-size:.95rem}.vopt .vo{font-size:.72rem; opacity:.7}
+.zvrow{display:grid; grid-template-columns:64px 1fr; gap:8px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--surface); margin-bottom:8px; align-items:center}
+.zvrow .full{grid-column:1/-1}
+.zvrow .vr3{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.zvrow .vth{width:64px; height:64px; border-radius:10px; object-fit:contain; background:var(--surface-2); border:1px solid var(--line)}
 </style>
 
 <!-- ==========================================================================
@@ -684,7 +706,7 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
       </div>
     </div>
     <div style="flex:1"></div>
-    <button class="ws-pill" id="wsPill" hidden onclick="go('wholesale')"></button>
+    <button class="ws-pill" id="wsPill" onclick="go('wholesale')">🏪 تجار الجملة</button>
     <div class="lang-pill" id="langPill">
       <button data-lang="ar" aria-pressed="true">ع</button>
       <button data-lang="fr" aria-pressed="false">FR</button>
@@ -1807,7 +1829,7 @@ function syncUrl(view,id){
     if(u!==location.pathname+location.search) history.pushState({v:view,id:id||null},'',u);
   }catch(e){}
 }
-function go(view, id, noPush){ S.view=view; S.productId=id||null; if(!noPush) syncUrl(view,id); window.scrollTo({top:0,behavior:'instant'}); render(); }
+function go(view, id, noPush){ SEL_VAR=null; S.view=view; S.productId=id||null; if(!noPush) syncUrl(view,id); window.scrollTo({top:0,behavior:'instant'}); render(); }
 window.addEventListener('popstate',()=>{
   const id=window.znPid();
   if(id) go('product',id,true); else go('home',null,true);
@@ -1990,6 +2012,7 @@ function viewProduct(){
   const p = byId(S.productId);
   S._miss = !p;
   if(!p) return S._loaded ? viewHome() : skeleton();   // المنتج غير موجود في الكاش القديم: انتظر التحميل الحقيقي
+  SEL_VAR=null;
   const d = wsOf(p)?0:discount(p);
   const imgs = (p.images&&p.images.length?p.images:[ph('ZN',150)]);
   return `
@@ -1998,11 +2021,12 @@ function viewProduct(){
     <div>
       <h1 style="font-size:clamp(1.3rem,4vw,1.9rem); margin-bottom:10px">${esc(L(p.name))}</h1>
       <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:16px">
-        ${priceHtml(p,'1.8rem','1rem')}
+        <span id="pdpPrice" style="display:contents">${priceHtml(p,'1.8rem','1rem')}</span>
         ${d?`<span class="badge badge-accent">−${d}% ${t('off')}</span>`:''}
         ${p.stock!=null && p.stock<20 ? `<span class="badge">${t('limited')} · ${p.stock}</span>`:''}
       </div>
       ${wsBanner(p)}
+      ${varPickerHtml(p)}
       <div class="gallery">
         ${imgs.map((src,i)=>`<figure class="gimg" id="gimg_${i}" onclick="this.classList.toggle('zoomed')">
           <img loading="${i?'lazy':'eager'}" ${i?'':'fetchpriority="high"'} decoding="async" ${ias(src,720,[360,540,720,1000],"(min-width:960px) 55vw, 100vw")} alt="${esc(L(p.name))} ${i+1}"></figure>`).join('')}
@@ -2019,7 +2043,7 @@ function viewProduct(){
 const safeHex = h => /^#[0-9a-fA-F]{3,8}$/.test(h||'') ? h : '#cccccc';
 const pColors = p => (p && p.colorsOn && Array.isArray(p.colors)) ? p.colors.filter(c=>c && c.name) : [];
 const pSizes  = p => (p && p.sizesOn && Array.isArray(p.sizes)) ? p.sizes.filter(Boolean) : [];
-let SEL_COLOR=null, SEL_SIZE=null, COLOR_IMG=-1, CQ=[];
+let SEL_COLOR=null, SEL_SIZE=null, COLOR_IMG=-1, CQ=[], SEL_VAR=null;
 function bumpColor(i,n){
   const p=byId(S.productId); if(!p) return; const cs=pColors(p), c=cs[i]; if(!c) return;
   CQ[i]=Math.max(0,Math.min(99,(CQ[i]||0)+n));
@@ -2058,7 +2082,7 @@ const DT={
 const dt=k=>(DT[LANG]||DT.ar)[k];
 function discTiers(p){ if(!p||!p.discOn) return []; return (p.discTiers||[]).map(x=>({min:Math.floor(Number(x.min))||0,pct:Number(x.pct)||0})).filter(x=>x.min>=2&&x.pct>0&&x.pct<100).sort((a,b)=>a.min-b.min); }
 function discPct(p,qty){ let r=0; for(const x of discTiers(p)) if(qty>=x.min) r=x.pct; return r; }
-function discAmt(p,qty){ return Math.round((Number(p.price)||0)*qty*discPct(p,qty)/100); }
+function discAmt(p,qty){ const _v=varOf(p); return Math.round((_v?Number(_v.price)||0:Number(p.price)||0)*qty*discPct(p,qty)/100); }
 function discRowsHtml(){ return (DRAFT.discTiers||[]).map((x,i)=>`<div class="zdrow"><span>${dt('from')}</span><input class="field" type="number" min="2" value="${Number(x.min)||''}" oninput="DRAFT.discTiers[${i}].min=Number(this.value)" aria-label="qty"><span>${dt('pcs')}</span><span>→</span><input class="field" type="number" min="1" max="90" value="${Number(x.pct)||''}" oninput="DRAFT.discTiers[${i}].pct=Number(this.value)" aria-label="%"><b>%</b><button type="button" class="btn btn-ghost btn-sm" onclick="DRAFT.discTiers.splice(${i},1);renderDiscRows()">×</button></div>`).join(''); }
 function renderDiscRows(){ const e=document.getElementById('d_discRows'); if(e) e.innerHTML=discRowsHtml(); }
 function toggleDisc(){ const on=document.getElementById('d_discOn').checked; document.getElementById('d_discBox').hidden=!on; if(on&&!(DRAFT.discTiers||[]).length){ DRAFT.discTiers=[{min:2,pct:5},{min:3,pct:10}]; renderDiscRows(); } }
@@ -2085,6 +2109,7 @@ function orderFormHtml(p){
     </div>
     <div class="ofm-body">
 
+      ${varPickerHtml(p)}
       <div class="ofm-grp">
         <div class="ofm-step"><b>1</b>${t('fullName')} · ${t('phone')}</div>
         <div class="ic"><em>👤</em><input class="field" id="f_name" autocomplete="name" aria-label="${t('fullName')}" placeholder="${t('fullName')} *"></div>
@@ -2147,7 +2172,7 @@ function orderFormHtml(p){
 let QTY=1;
 function bumpQty(n){ const _w=wsOf(byId(S.productId)); QTY=Math.max(_w?_w.min:1,Math.min(_w?500:99,QTY+n)); const e=document.getElementById('f_qty'); if(e) e.textContent=QTY; recalc(); }
 function wireOrderForm(){
-  { const _p=byId(S.productId), _n=pColors(_p).length; CQ=[]; QTY=_n?0:(wsOf(_p)?wsOf(_p).min:1); } SEL_COLOR=null; SEL_SIZE=null; COLOR_IMG=-1;
+  { const _p=byId(S.productId), _n=pColors(_p).length; CQ=[]; SEL_VAR=null; QTY=_n?0:(wsOf(_p)?wsOf(_p).min:1); } SEL_COLOR=null; SEL_SIZE=null; COLOR_IMG=-1;
   const w=document.getElementById('f_wilaya'); if(!w) return;
   const _f=document.getElementById('orderForm');
   LEAD_DONE=false; LEAD_LAST=''; LEAD_START=null; LEAD_ERRKEY=''; ORDER_T0=Date.now(); ORDER_BUSY=false;
@@ -2172,7 +2197,7 @@ function recalc(){
   const pm=v=>v==null?'—':money(v);
   if(wc){ h.textContent=pm(shipFor(wc,'home')); dk.textContent=pm(shipFor(wc,'desk')); }
   else { h.textContent='—'; dk.textContent='—'; }
-  const _W=wsOf(p), gross=unitOf(p)*QTY, pct=_W?0:discPct(p,QTY), dsc=_W?0:discAmt(p,QTY), sub=gross-dsc, ship=wc?(shipFor(wc,type)||0):0;
+  const _W=wsLine(p), gross=unitOf(p)*QTY, pct=_W?0:discPct(p,QTY), dsc=_W?0:discAmt(p,QTY), sub=gross-dsc, ship=wc?(shipFor(wc,type)||0):0;
   document.getElementById('s_sub').textContent=money(gross);
   { const r=document.getElementById('s_discRow'); if(r){ r.style.display=dsc>0?'flex':'none';
       document.getElementById('s_discPct').textContent=dsc>0?`(−${pct}%)`:'';
@@ -2205,14 +2230,15 @@ async function submitOrder(pid){
   if(!S.admin && Date.now()-ORDER_T0<3500) return toast(t('tooFast'));   // ملء الفورم في أقل من 3.5 ثانية = بوت غالباً
   const cs=pColors(p), ss=pSizes(p);
   if(cs.length && QTY<1){ leadSave('color'); const e=document.getElementById('f_colorGrp'); e.classList.add('err'); e.scrollIntoView({block:'center',behavior:'smooth'}); return toast(t('pickColorReq')); }
+  if(pVars(p).length && !SEL_VAR){ leadSave('variant'); document.querySelectorAll('.vpick').forEach(e=>e.classList.add('err')); const _e=document.querySelector('#orderForm .vpick')||document.querySelector('.vpick'); if(_e) _e.scrollIntoView({block:'center',behavior:'smooth'}); return toast(wt('vreq')); }
   if(ss.length && SEL_SIZE==null){ leadSave('size'); const e=document.getElementById('f_sizeGrp'); e.classList.add('err'); e.scrollIntoView({block:'center',behavior:'smooth'}); return toast(t('pickSizeReq')); }
   const type=document.querySelector('input[name="dtype"]:checked')?.value||'home';
   const row=DZ.find(x=>String(x[0])===String(wc));
-  const _W=wsOf(p), ship=shipFor(wc,type), _dp=_W?0:discPct(p,QTY), _da=_W?0:discAmt(p,QTY), sub=unitOf(p)*QTY-_da;
+  const _W=wsLine(p), _V=varOf(p), ship=shipFor(wc,type), _dp=_W?0:discPct(p,QTY), _da=_W?0:discAmt(p,QTY), sub=unitOf(p)*QTY-_da;
   if(_W && QTY<_W.min) return toast(wt('minErr').replace('{n}',_W.min));
   if(ship==null){ leadSave('noPrice'); return toast(t('noPrice')); }
   /* منع التكرار: نفس الرقم + نفس المنتج خلال 6 ساعات، وحد أقصى 4 طلبات لكل جهاز يومياً */
-  const recent=znRecent(), key=phone+'|'+p.id;
+  const recent=znRecent(), key=phone+'|'+p.id+(SEL_VAR?'|'+SEL_VAR:'');
   if(!S.admin && !S.ws){
     if(recent.some(r=>r.k===key && Date.now()-r.t<216e5)) return toast(t('dupOrder'));
     if(recent.length>=4) return toast(t('limitOrd'));
@@ -2224,12 +2250,13 @@ async function submitOrder(pid){
   S._addErr=''; let order=null;
   try{
     order=await addOrder({
-      productId:p.id, productName:L(p.name), unitPrice:unitOf(p), qty:QTY,
+      productId:p.id, productName:(L(p.name)+(_V?' — '+L(_V.name):'')).slice(0,300), unitPrice:unitOf(p), qty:QTY,
       color:cs.length?cs.map((c,k)=>(CQ[k]>0)?(c.name+' ×'+CQ[k]):'').filter(Boolean).join('، '):'', size:ss.length?ss[SEL_SIZE]:'',
       customer:g('f_name',80), phone, phone2:'',
       wilayaCode:Number(wc), wilaya:row?row[2]:'', wilayaAr:row?row[1]:'',
       commune:_commune, address:_addr, notes:'',
       deliveryType:type, carrier:(activeCarrier()||{}).name||'', shipping:ship, subtotal:sub, total:sub+ship, discountPct:_dp, discountAmt:_da, lang:LANG,
+      ...(_V?{variantId:_V.id, variantName:String(L(_V.name)).slice(0,100)}:{}),
       ...(_W?{wholesale:true, wsUid:S.ws.uid, wsName:(S.ws.company||S.ws.name||'').slice(0,100)}:{})
     }, true);
   }catch(e){ order=null; }
@@ -2373,6 +2400,7 @@ function openProduct(id){
     {name:{ar:"",fr:"",en:""}, desc:{ar:"",fr:"",en:""}, price:0, oldPrice:0, images:[], stock:0, sold:0, active:true, category:"other"};
   DRAFT=p;
   DRAFT.colors=Array.isArray(DRAFT.colors)?DRAFT.colors:[]; DRAFT.colorsOn=!!DRAFT.colorsOn; DRAFT.sizesOn=!!DRAFT.sizesOn; DRAFT.discOn=!!DRAFT.discOn; DRAFT.discTiers=Array.isArray(DRAFT.discTiers)?DRAFT.discTiers:[];
+  DRAFT.vars=pVars(p).map(v=>({id:v.id,name:String(L(v.name)),img:v.img||'',price:Number(v.price)||0,oldPrice:Number(v.oldPrice)||0,ws:0})); DRAFT.varsOn=DRAFT.vars.length>0;
   document.getElementById('modalHost').innerHTML = `
   <div class="modal" onclick="if(event.target===this)closeModal()"><div class="modal-panel" style="padding:24px">
     <h2 style="font-size:1.15rem; margin-bottom:16px">${id?t('edit'):t('addProduct')}</h2>
@@ -2424,6 +2452,14 @@ function openProduct(id){
         </div>
       </div>
       <div class="zvbox">
+        <label class="zvtog"><input type="checkbox" id="d_varsOn" onchange="toggleVars()" ${p.varsOn?'checked':''}> 🧩 خيارات بأسعار مختلفة (نفس الحملة والفورم — الزبون يختار من الصورة)</label>
+        <div id="d_varsBox" ${p.varsOn?'':'hidden'} style="margin-top:10px">
+          <div id="d_varRows">${varRowsHtml()}</div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="addVarRow()">+ إضافة خيار</button>
+          <div class="muted" style="font-size:.76rem; margin-top:6px">ارفع صور كل خيار أولاً في قسم الصور أعلاه ثم اخترها لكل خيار. سعر المنتج الأساسي يُحسب تلقائياً (أقل سعر خيار). حقل «🏪 الجملة» اختياري.</div>
+        </div>
+      </div>
+      <div class="zvbox">
         <label class="zvtog"><input type="checkbox" id="d_discOn" onchange="toggleDisc()" ${p.discOn?'checked':''}> 🏷️ ${dt('tog')}</label>
         <div id="d_discBox" ${p.discOn?'':'hidden'}>
           <div id="d_discRows">${discRowsHtml()}</div>
@@ -2459,9 +2495,32 @@ function colorRowsHtml(){
     </div>
   </div>`).join('');
 }
+function varRowsHtml(){
+  const imgs=DRAFT.images||[];
+  return (DRAFT.vars||[]).map((v,i)=>`<div class="zvrow">
+    ${v.img?`<img class="vth" src="${esc(v.img)}" alt="">`:'<span class="vth"></span>'}
+    <input class="field" placeholder="اسم الخيار (مثال: الحجم الكبير)" maxlength="100" value="${esc(v.name||'')}" oninput="DRAFT.vars[${i}].name=this.value">
+    <select class="field full" onchange="DRAFT.vars[${i}].img=this.value;renderVarRows()">
+      <option value="">${esc(t('noImage'))}</option>
+      ${imgs.map((u,k)=>`<option value="${esc(u)}" ${u===v.img?'selected':''}>${esc(t('imgN'))} ${k+1}</option>`).join('')}
+    </select>
+    <div class="full vr3">
+      <div><label class="lbl">السعر (دج) *</label><input class="field" type="number" min="0" value="${v.price||''}" oninput="DRAFT.vars[${i}].price=Number(this.value)"></div>
+      <div><label class="lbl">السعر القديم</label><input class="field" type="number" min="0" value="${v.oldPrice||''}" oninput="DRAFT.vars[${i}].oldPrice=Number(this.value)"></div>
+      <div><label class="lbl">🏪 الجملة</label><input class="field" type="number" min="0" value="${v.ws||''}" oninput="DRAFT.vars[${i}].ws=Number(this.value)"></div>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm full" onclick="DRAFT.vars.splice(${i},1);renderVarRows()">× حذف الخيار</button>
+  </div>`).join('');
+}
+function renderVarRows(){ const h=document.getElementById('d_varRows'); if(h) h.innerHTML=varRowsHtml(); }
+function addVarRow(){ DRAFT.vars=DRAFT.vars||[]; DRAFT.vars.push({id:'v'+Math.random().toString(36).slice(2,7),name:'',img:'',price:0,oldPrice:0,ws:0}); renderVarRows(); }
+function toggleVars(){
+  const on=document.getElementById('d_varsOn').checked; document.getElementById('d_varsBox').hidden=!on;
+  if(on && !(DRAFT.vars||[]).length){ addVarRow(); addVarRow(); }
+}
 function renderColorRows(){ const h=document.getElementById('d_colorRows'); if(h) h.innerHTML=colorRowsHtml(); }
 function addColorRow(){ DRAFT.colors.push({name:'', hex:'#e11d48', img:''}); renderColorRows(); }
-function refreshImgs(){ document.getElementById('d_imgs').innerHTML=imgChips(); renderColorRows(); }
+function refreshImgs(){ document.getElementById('d_imgs').innerHTML=imgChips(); renderColorRows(); renderVarRows(); }
 function toggleVar(){
   const g=id=>document.getElementById(id);
   g('d_colorsBox').hidden=!g('d_colorsOn').checked; g('d_sizesBox').hidden=!g('d_sizesOn').checked;
@@ -2551,6 +2610,13 @@ async function commitProduct(id){
   if(p.discOn && !p.discTiers.length) return toast(dt('needTier'));
   p.colors=(DRAFT.colors||[]).filter(c=>c.name&&c.name.trim()).map(c=>({name:c.name.trim(), hex:safeHex(c.hex), img:c.img||''}));
   p.sizes=document.getElementById('d_sizes').value.split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean);
+  delete p.vars; delete p.varsOn; delete p.variants;
+  if(document.getElementById('d_varsOn').checked){
+    const rows=(DRAFT.vars||[]).filter(v=>String(v.name||'').trim() && Number(v.price)>0);
+    if(rows.length<2) return toast('⚠︎ أضف خيارين على الأقل (اسم وسعر لكل خيار)');
+    p.variants={}; rows.forEach((v,i)=>{ p.variants[v.id]={name:String(v.name).trim().slice(0,100), img:v.img||'', price:Math.round(Number(v.price)), oldPrice:Math.round(Number(v.oldPrice))||0, ord:i}; });
+    p.price=Math.min(...rows.map(v=>Math.round(Number(v.price)))); p.oldPrice=0;
+  }
   if(p.colorsOn && !p.colors.length) return toast(t('needColors'));
   if(p.sizesOn && !p.sizes.length) return toast(t('needSizes'));
   const nid=await saveProduct(p);
@@ -3846,17 +3912,62 @@ function wireAdmin(){ const p=document.getElementById('a_pass'); if(p) p.focus()
    أسعار الجملة لا تُحفظ في مستند المنتج العام أبداً: مجموعة wholesalePrices محمية بقواعد Firestore
    ولا يقرأها إلا الأدمن أو تاجر جملة معتمد (مستند wholesalers/{uid} فيه active:true). */
 const WS_T={
- ar:{foot:'🏪 تجار الجملة',pill:'🏪 جملة',title:'بوابة تجار الجملة',sub:'أسعار حصرية للتجار المعتمدين فقط',loginT:'دخول التاجر',email:'البريد الإلكتروني',pass:'كلمة السر',login:'دخول',logout:'تسجيل الخروج',forgot:'نسيت كلمة السر؟',resetSent:'تم إرسال رابط إعادة التعيين إلى بريدك',wrong:'بيانات الدخول غير صحيحة',denied:'هذا الحساب غير مفعّل كتاجر جملة. تواصل معنا لتفعيله.',hello:'مرحباً',joinT:'لست مسجّلاً بعد؟',joinP:'تُفتح حسابات الجملة يدوياً بعد التحقق من هويتك التجارية.',s1:'راسلنا عبر واتساب',s2:'نتحقق من هويتك التجارية',s3:'نفعّل حسابك ونرسل لك بيانات الدخول',joinBtn:'اطلب فتح حساب عبر واتساب',joinMsg:'السلام عليكم، أريد فتح حساب تاجر جملة في ZoubirNasriShop.',b1:'أسعار جملة حصرية',b2:'توصيل إلى 69 ولاية',b3:'الدفع عند الاستلام',b4:'دعم مباشر عبر واتساب',acct:'حسابك',ready:'منتج بسعر الجملة',browse:'تصفّح المنتجات',wsPrice:'سعر الجملة',retail:'سعر التجزئة',minQ:'الحد الأدنى',minErr:'الحد الأدنى لهذا المنتج {n} قطعة',banner:'أنت تتصفح بأسعار الجملة',noWs:'سعر الجملة غير متوفر لهذا المنتج — يُعرض سعر التجزئة',ctaT:'تاجر جملة؟',ctaP:'سجّل الدخول لرؤية أسعار الجملة.',ctaB:'بوابة التجار'},
- fr:{foot:'🏪 Grossistes',pill:'🏪 Gros',title:'Espace grossistes',sub:'Prix exclusifs pour les professionnels agréés',loginT:'Connexion grossiste',email:'E-mail',pass:'Mot de passe',login:'Connexion',logout:'Déconnexion',forgot:'Mot de passe oublié ?',resetSent:'Lien de réinitialisation envoyé',wrong:'Identifiants incorrects',denied:"Ce compte n'est pas activé en tant que grossiste. Contactez-nous.",hello:'Bonjour',joinT:'Pas encore inscrit ?',joinP:"Les comptes grossistes sont ouverts manuellement après vérification de votre identité commerciale.",s1:'Écrivez-nous sur WhatsApp',s2:'Nous vérifions votre identité commerciale',s3:'Nous activons votre compte et vous envoyons vos accès',joinBtn:'Demander un compte via WhatsApp',joinMsg:'Bonjour, je souhaite ouvrir un compte grossiste sur ZoubirNasriShop.',b1:'Prix de gros exclusifs',b2:'Livraison dans 69 wilayas',b3:'Paiement à la livraison',b4:'Support direct WhatsApp',acct:'Votre compte',ready:'produits au prix de gros',browse:'Voir les produits',wsPrice:'Prix de gros',retail:'Prix détail',minQ:'Minimum',minErr:'Minimum pour ce produit : {n} pièces',banner:'Vous voyez les prix de gros',noWs:"Pas de prix de gros pour ce produit — prix détail affiché",ctaT:'Grossiste ?',ctaP:'Connectez-vous pour voir les prix de gros.',ctaB:'Espace pro'},
- en:{foot:'🏪 Wholesale',pill:'🏪 Wholesale',title:'Wholesale portal',sub:'Exclusive prices for approved traders only',loginT:'Trader login',email:'Email',pass:'Password',login:'Sign in',logout:'Sign out',forgot:'Forgot password?',resetSent:'Reset link sent to your email',wrong:'Incorrect credentials',denied:'This account is not enabled for wholesale. Please contact us.',hello:'Hello',joinT:'Not registered yet?',joinP:'Wholesale accounts are opened manually after we verify your business identity.',s1:'Message us on WhatsApp',s2:'We verify your business identity',s3:'We activate your account and send your login',joinBtn:'Request an account on WhatsApp',joinMsg:'Hello, I would like to open a wholesale account at ZoubirNasriShop.',b1:'Exclusive wholesale prices',b2:'Delivery to 69 wilayas',b3:'Cash on delivery',b4:'Direct WhatsApp support',acct:'Your account',ready:'products at wholesale price',browse:'Browse products',wsPrice:'Wholesale price',retail:'Retail price',minQ:'Minimum',minErr:'Minimum for this product: {n} pcs',banner:'You are viewing wholesale prices',noWs:'No wholesale price for this product — retail price shown',ctaT:'Wholesaler?',ctaP:'Sign in to see wholesale prices.',ctaB:'Trader portal'}
+ ar:{foot:'🏪 تجار الجملة',hbtn:'تجار الجملة',vpick:'اختر المنتج',vreq:'اختر المنتج أولاً',from:'من',pill:'🏪 جملة',title:'بوابة تجار الجملة',sub:'أسعار حصرية للتجار المعتمدين فقط',loginT:'دخول التاجر',email:'البريد الإلكتروني',pass:'كلمة السر',login:'دخول',logout:'تسجيل الخروج',forgot:'نسيت كلمة السر؟',resetSent:'تم إرسال رابط إعادة التعيين إلى بريدك',wrong:'بيانات الدخول غير صحيحة',denied:'هذا الحساب غير مفعّل كتاجر جملة. تواصل معنا لتفعيله.',hello:'مرحباً',joinT:'لست مسجّلاً بعد؟',joinP:'تُفتح حسابات الجملة يدوياً بعد التحقق من هويتك التجارية.',s1:'راسلنا عبر واتساب',s2:'نتحقق من هويتك التجارية',s3:'نفعّل حسابك ونرسل لك بيانات الدخول',joinBtn:'اطلب فتح حساب عبر واتساب',joinMsg:'السلام عليكم، أريد فتح حساب تاجر جملة في ZoubirNasriShop.',b1:'أسعار جملة حصرية',b2:'توصيل إلى 69 ولاية',b3:'الدفع عند الاستلام',b4:'دعم مباشر عبر واتساب',acct:'حسابك',ready:'منتج بسعر الجملة',browse:'تصفّح المنتجات',wsPrice:'سعر الجملة',retail:'سعر التجزئة',minQ:'الحد الأدنى',minErr:'الحد الأدنى لهذا المنتج {n} قطعة',banner:'أنت تتصفح بأسعار الجملة',noWs:'سعر الجملة غير متوفر لهذا المنتج — يُعرض سعر التجزئة',ctaT:'تاجر جملة؟',ctaP:'سجّل الدخول لرؤية أسعار الجملة.',ctaB:'بوابة التجار'},
+ fr:{foot:'🏪 Grossistes',hbtn:'Grossistes',vpick:'Choisissez le produit',vreq:'Choisissez d\'abord le produit',from:'à partir de',pill:'🏪 Gros',title:'Espace grossistes',sub:'Prix exclusifs pour les professionnels agréés',loginT:'Connexion grossiste',email:'E-mail',pass:'Mot de passe',login:'Connexion',logout:'Déconnexion',forgot:'Mot de passe oublié ?',resetSent:'Lien de réinitialisation envoyé',wrong:'Identifiants incorrects',denied:"Ce compte n'est pas activé en tant que grossiste. Contactez-nous.",hello:'Bonjour',joinT:'Pas encore inscrit ?',joinP:"Les comptes grossistes sont ouverts manuellement après vérification de votre identité commerciale.",s1:'Écrivez-nous sur WhatsApp',s2:'Nous vérifions votre identité commerciale',s3:'Nous activons votre compte et vous envoyons vos accès',joinBtn:'Demander un compte via WhatsApp',joinMsg:'Bonjour, je souhaite ouvrir un compte grossiste sur ZoubirNasriShop.',b1:'Prix de gros exclusifs',b2:'Livraison dans 69 wilayas',b3:'Paiement à la livraison',b4:'Support direct WhatsApp',acct:'Votre compte',ready:'produits au prix de gros',browse:'Voir les produits',wsPrice:'Prix de gros',retail:'Prix détail',minQ:'Minimum',minErr:'Minimum pour ce produit : {n} pièces',banner:'Vous voyez les prix de gros',noWs:"Pas de prix de gros pour ce produit — prix détail affiché",ctaT:'Grossiste ?',ctaP:'Connectez-vous pour voir les prix de gros.',ctaB:'Espace pro'},
+ en:{foot:'🏪 Wholesale',hbtn:'Wholesale',vpick:'Choose the product',vreq:'Please choose the product first',from:'from',pill:'🏪 Wholesale',title:'Wholesale portal',sub:'Exclusive prices for approved traders only',loginT:'Trader login',email:'Email',pass:'Password',login:'Sign in',logout:'Sign out',forgot:'Forgot password?',resetSent:'Reset link sent to your email',wrong:'Incorrect credentials',denied:'This account is not enabled for wholesale. Please contact us.',hello:'Hello',joinT:'Not registered yet?',joinP:'Wholesale accounts are opened manually after we verify your business identity.',s1:'Message us on WhatsApp',s2:'We verify your business identity',s3:'We activate your account and send your login',joinBtn:'Request an account on WhatsApp',joinMsg:'Hello, I would like to open a wholesale account at ZoubirNasriShop.',b1:'Exclusive wholesale prices',b2:'Delivery to 69 wilayas',b3:'Cash on delivery',b4:'Direct WhatsApp support',acct:'Your account',ready:'products at wholesale price',browse:'Browse products',wsPrice:'Wholesale price',retail:'Retail price',minQ:'Minimum',minErr:'Minimum for this product: {n} pcs',banner:'You are viewing wholesale prices',noWs:'No wholesale price for this product — retail price shown',ctaT:'Wholesaler?',ctaP:'Sign in to see wholesale prices.',ctaB:'Trader portal'}
 };
 const wt=k=>(WS_T[LANG]||WS_T.ar)[k]||WS_T.ar[k]||k;
 const wsOf=p=>(S.ws&&p&&S.ws.prices[p.id])||null;
-const unitOf=p=>{ const w=wsOf(p); return w?w.price:(Number(p.price)||0); };
+/* ---- خيارات بأسعار مختلفة: p.variants = { vid:{name,img,price,oldPrice,ord} } ---- */
+function pVars(p){
+  const v=p&&p.variants; if(!v||typeof v!=='object') return [];
+  return Object.keys(v).filter(k=>okId(k)&&v[k]&&v[k].name&&Number(v[k].price)>0).map(k=>({id:k,...v[k]})).sort((a,b)=>(a.ord||0)-(b.ord||0));
+}
+function varOf(p){ return (SEL_VAR && pVars(p).find(v=>v.id===SEL_VAR)) || null; }
+/* هل سعر الجملة ينطبق على السطر الحالي؟ (المنتج + الخيار المختار إن وُجد) */
+function wsLine(p){
+  const w=wsOf(p); if(!w) return null;
+  if(pVars(p).length){ const v=varOf(p); return (v && w.v && w.v[v.id]>0) ? w : null; }
+  return w;
+}
+function unitOf(p){
+  const v=varOf(p), w=wsOf(p);
+  if(v){ const wp=w&&w.v&&w.v[v.id]; return wp>0?wp:(Number(v.price)||0); }
+  return w?w.price:(Number(p.price)||0);
+}
 function priceHtml(p,fs,fo){
+  const vs=pVars(p), v=varOf(p), w=wsOf(p);
+  let retail=Number(p.price)||0, old=p.oldPrice, wsp=w?w.price:0, from=false;
+  if(vs.length){
+    if(v){ retail=Number(v.price)||0; old=Number(v.oldPrice)||0; wsp=(w&&w.v&&w.v[v.id])||0; }
+    else{
+      retail=Math.min(...vs.map(x=>Number(x.price))); old=0; from=true;
+      const wl=vs.map(x=>(w&&w.v&&w.v[x.id])||0).filter(x=>x>0); wsp=wl.length?Math.min(...wl):0;
+    }
+  }
+  const pre=from?`<small style="font-size:.7em; font-weight:700">${esc(wt('from'))} </small>`:'';
+  if(wsp>0) return `<span class="price ws-price" style="font-size:${fs}">${pre}${money(wsp)}</span><span class="ws-tag">${esc(wt('wsPrice'))}</span><span class="strike price" style="font-size:${fo}" title="${esc(wt('retail'))}">${money(retail)}</span>${w&&w.min>1?`<div class="ws-min">📦 ${esc(wt('minQ'))}: ${w.min}</div>`:''}`;
+  return `<span class="price" style="color:var(--accent); font-size:${fs}">${pre}${money(retail)}</span>${old>retail?`<span class="strike price" style="font-size:${fo}">${money(old)}</span>`:''}`;
+}
+function varPickerHtml(p){
+  const vs=pVars(p); if(!vs.length) return '';
   const w=wsOf(p);
-  if(w) return `<span class="price ws-price" style="font-size:${fs}">${money(w.price)}</span><span class="ws-tag">${esc(wt('wsPrice'))}</span><span class="strike price" style="font-size:${fo}" title="${esc(wt('retail'))}">${money(p.price)}</span>${w.min>1?`<div class="ws-min">📦 ${esc(wt('minQ'))}: ${w.min}</div>`:''}`;
-  return `<span class="price" style="color:var(--accent); font-size:${fs}">${money(p.price)}</span>${p.oldPrice?`<span class="strike price" style="font-size:${fo}">${money(p.oldPrice)}</span>`:''}`;
+  return `<section class="vpick"><div class="vpick-t">🧩 ${esc(wt('vpick'))} <em>*</em></div>
+    <div class="vgrid">${vs.map(v=>{ const wp=(w&&w.v&&w.v[v.id])||0;
+      return `<button type="button" class="vopt" data-vid="${esc(v.id)}" aria-pressed="${SEL_VAR===v.id}" onclick="pickVar('${esc(v.id)}')">
+        <span class="vimg"><img loading="lazy" decoding="async" ${ia(v.img||(p.images&&p.images[0])||ph('ZN',150),360)} alt="${esc(L(v.name))}"></span>
+        <b>${esc(L(v.name))}</b>
+        <span class="price vp">${money(wp||v.price)}</span>
+        ${wp?`<s class="price vo">${money(v.price)}</s>`:(Number(v.oldPrice)>Number(v.price)?`<s class="price vo">${money(v.oldPrice)}</s>`:'')}
+      </button>`; }).join('')}</div></section>`;
+}
+function pickVar(id){
+  const p=byId(S.productId); if(!p || !pVars(p).some(v=>v.id===id)) return;
+  SEL_VAR=id;
+  document.querySelectorAll('.vopt').forEach(b=>b.setAttribute('aria-pressed', b.dataset.vid===id));
+  document.querySelectorAll('.vpick').forEach(e=>e.classList.remove('err'));
+  const pe=document.getElementById('pdpPrice'); if(pe) pe.innerHTML=priceHtml(p,'1.8rem','1rem');
+  try{ recalc(); }catch(e){}
 }
 function wsBanner(p){
   if(!S.ws) return '';
@@ -3869,7 +3980,7 @@ function wsHomeBand(){
 }
 function wsPaintChrome(){
   const b=document.getElementById('wsPill');
-  if(b){ if(S.ws){ b.hidden=false; b.textContent=wt('pill')+' · '+(S.ws.name||''); } else b.hidden=true; }
+  if(b){ b.hidden=false; b.classList.toggle('on',!!S.ws); b.textContent=S.ws?(wt('pill')+' · '+(S.ws.name||'')):('🏪 '+wt('hbtn')); }
   document.querySelectorAll('[data-wsi]').forEach(e=>{ e.textContent=wt(e.dataset.wsi); });
 }
 function wsRefresh(){
@@ -3892,7 +4003,7 @@ async function wsEnter(u){
         return;
       }
       const ps=await DB.collection('wholesalePrices').get(), prices={};
-      ps.docs.forEach(d=>{ const x=d.data()||{}, pr=Number(x.price); if(pr>0 && okId(d.id)) prices[d.id]={price:pr, min:Math.max(1,Math.floor(Number(x.minQty))||1)}; });
+      ps.docs.forEach(d=>{ const x=d.data()||{}, pr=Number(x.price); if(pr>0 && okId(d.id)){ const vv={}; if(x.vprices && typeof x.vprices==='object') Object.keys(x.vprices).forEach(k=>{ const n=Number(x.vprices[k]); if(n>0 && okId(k)) vv[k]=n; }); prices[d.id]={price:pr, min:Math.max(1,Math.floor(Number(x.minQty))||1), v:vv}; } });
       S.ws={uid:u.uid, name:String(wd.name||'').slice(0,80), company:String(wd.company||'').slice(0,100), phone:String(wd.phone||'').slice(0,20), prices};
       S._wsDenied=false;
       try{ localStorage.setItem('zn_ws','1'); }catch(e){}
@@ -4084,16 +4195,21 @@ async function wsFillEditor(id){
   try{
     let x=S.wsAdm.prices[id];
     if(!x && DB){ const s=await DB.doc('wholesalePrices/'+id).get(); x=s.exists?s.data():null; }
-    if(x){ pe.value=Number(x.price)||''; me.value=Math.max(1,Number(x.minQty)||1); }
+    if(x){ pe.value=Number(x.price)||''; me.value=Math.max(1,Number(x.minQty)||1);
+      if(x.vprices && DRAFT && DRAFT.vars){ DRAFT.vars.forEach(v=>{ v.ws=Number(x.vprices[v.id])||0; }); renderVarRows(); } }
     pe.dataset.ready='1';
   }catch(e){ console.warn('wholesale price not loaded — saving will leave it untouched',e); }
 }
 async function wsSavePrice(id){
   const pe=document.getElementById('d_wsPrice'), me=document.getElementById('d_wsMin');
   if(!pe || pe.dataset.ready!=='1' || !DB) return;
-  const price=Math.round(Number(pe.value))||0, minQty=Math.max(1,Math.floor(Number(me.value))||1);
+  let price=Math.round(Number(pe.value))||0, vp=null; const minQty=Math.max(1,Math.floor(Number(me.value))||1);
+  if(document.getElementById('d_varsOn')?.checked){
+    vp={}; (DRAFT.vars||[]).forEach(v=>{ const n=Math.round(Number(v.ws))||0; if(n>0 && String(v.name||'').trim() && Number(v.price)>0) vp[v.id]=n; });
+    const ks=Object.keys(vp); price=ks.length?Math.min(...ks.map(k=>vp[k])):0;
+  }
   try{
-    if(price>0){ const rec={price,minQty,updatedAt:new Date().toISOString()}; await DB.doc('wholesalePrices/'+id).set(rec); S.wsAdm.prices[id]=rec; }
+    if(price>0){ const rec={price,minQty,updatedAt:new Date().toISOString()}; if(vp) rec.vprices=vp; await DB.doc('wholesalePrices/'+id).set(rec); S.wsAdm.prices[id]=rec; }
     else { await DB.doc('wholesalePrices/'+id).delete(); delete S.wsAdm.prices[id]; }
   }catch(e){ toast('⚠︎ لم يُحفظ سعر الجملة: '+(e.code||e.message)); }
 }
@@ -4108,6 +4224,7 @@ document.documentElement.lang=LANG; document.documentElement.dir=I18N[LANG].dir;
 document.querySelectorAll('#langPill button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.lang===LANG));
 document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
 document.getElementById('tagline').textContent=t('tagline');
+wsPaintChrome();
 (function(){
   const id=window.znPid();
   if(id){ S.view='product'; S.productId=id; }
