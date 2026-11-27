@@ -52,9 +52,11 @@ service cloud.firestore {
     // طلب جملة: تاجر معتمد + السعر من wholesalePrices + الحد الأدنى + بلا خصومات
     function wholesalePriceOk(d) {
       let w = get(/databases/$(database)/documents/wholesalePrices/$(d.productId)).data;
+      let vp = w.get('vprices', {});
+      let unit = ('variantId' in d) ? (d.variantId in vp ? vp[d.variantId] : -1) : w.price;
       return isWholesaler()
         && d.get('wsUid', '') == request.auth.uid
-        && d.unitPrice == w.price
+        && d.unitPrice == unit
         && d.qty >= w.get('minQty', 1)
         && d.discountAmt == 0 && d.discountPct == 0
         && math.abs(d.subtotal - d.unitPrice * d.qty) <= 1;
@@ -62,8 +64,11 @@ service cloud.firestore {
 
     function retailPriceOk(d) {
       let p = get(/databases/$(database)/documents/products/$(d.productId)).data;
+      let vs = p.get('variants', {});
+      // منتج بخيارات: السعر هو سعر الخيار المختار من المنتج نفسه
+      let unit = ('variantId' in d) ? (d.variantId in vs ? vs[d.variantId].price : -1) : p.price;
       let gross = d.unitPrice * d.qty;
-      return p.price == d.unitPrice
+      return unit == d.unitPrice
         // المجموع الفرعي + الخصم = السعر × الكمية (بهامش 1 دج للتقريب)
         && math.abs(d.subtotal + d.discountAmt - gross) <= 1
         && d.discountAmt >= 0 && d.discountAmt <= gross
@@ -88,7 +93,7 @@ service cloud.firestore {
             'productId','productName','unitPrice','qty','color','size','customer','phone','phone2',
             'wilayaCode','wilaya','wilayaAr','commune','address','notes','deliveryType','carrier',
             'shipping','subtotal','total','discountPct','discountAmt','lang','createdAt','status','ref','sheetSynced',
-            'wholesale','wsUid','wsName'])
+            'wholesale','wsUid','wsName','variantId','variantName'])
         && d.keys().hasAll([
             'productId','unitPrice','qty','customer','phone','commune','deliveryType',
             'shipping','subtotal','total','discountPct','discountAmt','status'])
@@ -99,6 +104,8 @@ service cloud.firestore {
         && (!('wholesale' in d) || d.wholesale is bool)
         && (!('wsUid' in d || 'wsName' in d) || d.get('wholesale', false) == true)
         && optStr(d, 'wsName', 100)
+        && optStr(d, 'variantName', 100)
+        && (!('variantId' in d) || (d.variantId is string && d.variantId.size() > 0 && d.variantId.size() <= 40))
         // الزبون والتواصل
         && d.customer is string && d.customer.size() > 0 && d.customer.size() <= 80 && realName(d.customer)
         && d.phone is string && d.phone.matches('^0?[5-7][0-9]{8}$') && !fakePhone(d.phone)
