@@ -7,6 +7,13 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == 'A2Qj42zR5YeD1s6ASH247KeDRh52';
     }
 
+    // تاجر جملة معتمد: مستند wholesalers/{uid} موجود وفعّال (يضيفه الأدمن فقط بعد التحقق من الهوية)
+    function isWholesaler() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/wholesalers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/wholesalers/$(request.auth.uid)).data.get('active', false) == true;
+    }
+
     // ───────────── المنتجات والإعدادات: قراءة للجميع، كتابة للأدمن فقط ─────────────
     match /products/{id} {
       allow read: if true;
@@ -14,6 +21,18 @@ service cloud.firestore {
     }
     match /shop/{doc} {
       allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ───────────── تجار الجملة ─────────────
+    // ملف التاجر: الأدمن يكتب ويقرأ الكل، والتاجر يقرأ ملفه فقط
+    match /wholesalers/{uid} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+    // أسعار الجملة (مفتاح المستند = معرّف المنتج): لا يقرأها إلا الأدمن والتاجر المعتمد
+    match /wholesalePrices/{id} {
+      allow read: if isAdmin() || isWholesaler();
       allow write: if isAdmin();
     }
 
@@ -27,6 +46,21 @@ service cloud.firestore {
 
     // الأسعار: نقرأ المنتج مرة واحدة ونطابق السعر والخصم والمجموع
     function priceOk(d) {
+      return d.get('wholesale', false) == true ? wholesalePriceOk(d) : retailPriceOk(d);
+    }
+
+    // طلب جملة: تاجر معتمد + السعر من wholesalePrices + الحد الأدنى + بلا خصومات
+    function wholesalePriceOk(d) {
+      let w = get(/databases/$(database)/documents/wholesalePrices/$(d.productId)).data;
+      return isWholesaler()
+        && d.get('wsUid', '') == request.auth.uid
+        && d.unitPrice == w.price
+        && d.qty >= w.get('minQty', 1)
+        && d.discountAmt == 0 && d.discountPct == 0
+        && math.abs(d.subtotal - d.unitPrice * d.qty) <= 1;
+    }
+
+    function retailPriceOk(d) {
       let p = get(/databases/$(database)/documents/products/$(d.productId)).data;
       let gross = d.unitPrice * d.qty;
       return p.price == d.unitPrice
@@ -53,13 +87,18 @@ service cloud.firestore {
         && d.keys().hasOnly([
             'productId','productName','unitPrice','qty','color','size','customer','phone','phone2',
             'wilayaCode','wilaya','wilayaAr','commune','address','notes','deliveryType','carrier',
-            'shipping','subtotal','total','discountPct','discountAmt','lang','createdAt','status','ref','sheetSynced'])
+            'shipping','subtotal','total','discountPct','discountAmt','lang','createdAt','status','ref','sheetSynced',
+            'wholesale','wsUid','wsName'])
         && d.keys().hasAll([
             'productId','unitPrice','qty','customer','phone','commune','deliveryType',
             'shipping','subtotal','total','discountPct','discountAmt','status'])
         && d.status == 'pending'
         && (!('ref' in d) || d.ref == id)
         && (!('sheetSynced' in d) || d.sheetSynced is bool)
+        // حقول الجملة: لا تُقبل إلا مع wholesale == true
+        && (!('wholesale' in d) || d.wholesale is bool)
+        && (!('wsUid' in d || 'wsName' in d) || d.get('wholesale', false) == true)
+        && optStr(d, 'wsName', 100)
         // الزبون والتواصل
         && d.customer is string && d.customer.size() > 0 && d.customer.size() <= 80 && realName(d.customer)
         && d.phone is string && d.phone.matches('^0?[5-7][0-9]{8}$') && !fakePhone(d.phone)
