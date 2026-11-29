@@ -553,6 +553,9 @@ table.tbl th{background:var(--surface); position:sticky; top:0}
 .vimg{width:100%; aspect-ratio:1; border-radius:10px; overflow:hidden; background:var(--surface-2); display:flex; align-items:center; justify-content:center}
 .vimg img{max-width:100%; max-height:100%; object-fit:contain}
 .vopt .vp{color:var(--accent); font-size:.95rem}.vopt .vo{font-size:.72rem; opacity:.7}
+.vhero{margin:0 0 14px; border-radius:16px; overflow:hidden; background:var(--surface-2); border:1px solid var(--line); animation:vheroIn .25s ease}
+.vhero img{width:100%; max-height:440px; object-fit:contain; background:var(--surface-2)}
+@keyframes vheroIn{from{opacity:.2; transform:scale(.98)}to{opacity:1; transform:none}}
 .zvrow{display:grid; grid-template-columns:64px 1fr; gap:8px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--surface); margin-bottom:8px; align-items:center}
 .zvrow .full{grid-column:1/-1}
 .zvrow .vr3{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
@@ -2019,7 +2022,7 @@ function viewProduct(){
   <button class="btn btn-ghost btn-sm" onclick="go('home')" style="margin-bottom:14px">← ${t('back')}</button>
   <div class="pdp">
     <div>
-      <h1 style="font-size:clamp(1.3rem,4vw,1.9rem); margin-bottom:10px">${esc(L(p.name))}</h1>
+      <h1 id="pdpTitle" style="font-size:clamp(1.3rem,4vw,1.9rem); margin-bottom:10px">${esc(L(p.name))}</h1>
       <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:16px">
         <span id="pdpPrice" style="display:contents">${priceHtml(p,'1.8rem','1rem')}</span>
         ${d?`<span class="badge badge-accent">−${d}% ${t('off')}</span>`:''}
@@ -2027,6 +2030,7 @@ function viewProduct(){
       </div>
       ${wsBanner(p)}
       ${varPickerHtml(p)}
+      <figure class="vhero" id="vHero" hidden><img id="vHeroImg" alt="" decoding="async"></figure>
       <div class="gallery">
         ${imgs.map((src,i)=>`<figure class="gimg" id="gimg_${i}" onclick="this.classList.toggle('zoomed')">
           <img loading="${i?'lazy':'eager'}" ${i?'':'fetchpriority="high"'} decoding="async" ${ias(src,720,[360,540,720,1000],"(min-width:960px) 55vw, 100vw")} alt="${esc(L(p.name))} ${i+1}"></figure>`).join('')}
@@ -3967,6 +3971,18 @@ function pickVar(id){
   document.querySelectorAll('.vopt').forEach(b=>b.setAttribute('aria-pressed', b.dataset.vid===id));
   document.querySelectorAll('.vpick').forEach(e=>e.classList.remove('err'));
   const pe=document.getElementById('pdpPrice'); if(pe) pe.innerHTML=priceHtml(p,'1.8rem','1rem');
+  /* الاسم + الصورة يتغيران مع الخيار المختار */
+  const v=varOf(p), te=document.getElementById('pdpTitle');
+  if(te && v) te.textContent=L(v.name);
+  const hero=document.getElementById('vHero'), hi=document.getElementById('vHeroImg');
+  if(hero && hi && v){
+    const u=v.img||(p.images&&p.images[0])||'';
+    if(u){
+      hi.onerror=()=>{ hi.onerror=null; hi.src=u; };
+      hi.src=cimg(u,720); hi.alt=L(v.name);
+      hero.hidden=false; hero.style.animation='none'; void hero.offsetWidth; hero.style.animation='';
+    } else hero.hidden=true;
+  }
   try{ recalc(); }catch(e){}
 }
 function wsBanner(p){
