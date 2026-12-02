@@ -93,7 +93,7 @@ service cloud.firestore {
             'productId','productName','unitPrice','qty','color','size','customer','phone','phone2',
             'wilayaCode','wilaya','wilayaAr','commune','address','notes','deliveryType','carrier',
             'shipping','subtotal','total','discountPct','discountAmt','lang','createdAt','status','ref','sheetSynced',
-            'wholesale','wsUid','wsName','variantId','variantName'])
+            'wholesale','wsUid','wsName','variantId','variantName','fbp','fbc','ua'])
         && d.keys().hasAll([
             'productId','unitPrice','qty','customer','phone','commune','deliveryType',
             'shipping','subtotal','total','discountPct','discountAmt','status'])
@@ -123,6 +123,9 @@ service cloud.firestore {
         && optStr(d, 'size', 100)
         && optStr(d, 'carrier', 100)
         && optStr(d, 'ref', 20)
+        && optStr(d, 'fbp', 100)
+        && optStr(d, 'fbc', 200)
+        && optStr(d, 'ua', 300)
         && optStr(d, 'createdAt', 40)
         && (!('lang' in d) || d.lang in ['ar','fr','en'])
         // الكمية والتوصيل
