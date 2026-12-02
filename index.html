@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://connect.facebook.net https://analytics.tiktok.com https://cdnjs.cloudflare.com; worker-src blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src https: blob:; connect-src https: wss:; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com https://connect.facebook.net https://analytics.tiktok.com https://cdnjs.cloudflare.com; worker-src blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src https: blob:; connect-src https: wss:; frame-src https://www.google.com https://recaptcha.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="ZoubirNasriShop — متجر إلكتروني جزائري: منتجات مختارة بعناية، الدفع عند الاستلام والتوصيل إلى 69 ولاية.">
@@ -578,6 +578,12 @@ window.FIREBASE_CONFIG = {
 };
 /* ② رابط Google Apps Script لأرشفة الطلبات تلقائياً (اتركه فارغاً لتعطيله) */
 window.SHEETS_URL = "";
+/* ②-ب Firebase App Check (reCAPTCHA v3): الصق مفتاح الموقع (Site key) هنا. اتركه فارغاً لتعطيله. */
+window.APPCHECK_SITE_KEY = "";
+/* ②-ج حدث البكسل عند الطلب:
+   "order"   = Purchase عند تسجيل الطلب (السلوك القديم)
+   "confirm" = Lead عند تسجيل الطلب + Purchase يُرسل من السيرفر عند تأكيد الطلب (يتطلب نشر دالة functions/index.js) */
+window.PURCHASE_MODE = "order";
 
 /* ③ Cloudinary — تخزين الصور خارج قاعدة البيانات (مجاني حتى 25GB).
    1) أنشئ حساباً مجانياً على https://cloudinary.com
@@ -664,6 +670,14 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
       import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js"),
       import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js")]);
     const app = initializeApp(c);
+    /* App Check: يجب أن يُهيَّأ قبل أول استعمال لـ Firestore */
+    if (window.APPCHECK_SITE_KEY) {
+      try {
+        if (location.hostname === "localhost" || location.hostname === "127.0.0.1") self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+        const ac = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app-check.js");
+        ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(window.APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
+      } catch (e) { console.warn("App Check init failed", e); }
+    }
     const db  = fs.getFirestore(app);
     let _a = null;   // firebase-auth لا يُحمَّل إلا عند فتح لوحة التحكم
     const loadAuth = () => _a || (_a = import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js").then(au => ({au, auth:au.getAuth(app)})));
@@ -1234,9 +1248,20 @@ function trackViewContent(p){
   try{ if(window.fbq && (window.__fbIds||[]).length) fbq('track','ViewContent',{content_name:L(p.name), content_ids:[p.id], value:p.price, currency:'DZD'}); }catch(e){}
   try{ if(window.ttq && (window.__ttIds||[]).length) ttq.track('ViewContent',{content_name:L(p.name), content_id:p.id, value:p.price, currency:'DZD'}); }catch(e){}
 }
+/* بيانات تعريف الإعلان (للربط مع Conversions API) */
+function znCookie(n){ try{ const m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)')); return m?decodeURIComponent(m[1]):''; }catch(e){ return ''; } }
+function znFbc(){
+  const c=znCookie('_fbc'); if(c) return c;
+  try{ const q=new URLSearchParams(location.search).get('fbclid'); if(q) return 'fb.1.'+Date.now()+'.'+q; }catch(e){}
+  return '';
+}
+function znAdParams(){ return { fbp:znCookie('_fbp').slice(0,100), fbc:znFbc().slice(0,200), ua:String(navigator.userAgent||'').slice(0,300) }; }
 function trackPurchase(o){
   if(!o || S.ws) return;
-  try{ if(window.fbq && (window.__fbIds||[]).length) fbq('track','Purchase',{content_name:o.productName, content_ids:[o.productId], value:o.total, currency:'DZD', num_items:o.qty}); }catch(e){}
+  const confirmMode = (window.PURCHASE_MODE||'order')==='confirm';
+  const ev = confirmMode ? 'Lead' : 'Purchase';      // في وضع confirm يُرسل Purchase من السيرفر عند التأكيد
+  const eid = o.id || o.ref;
+  try{ if(window.fbq && (window.__fbIds||[]).length) fbq('track', ev, {content_name:o.productName, content_ids:[o.productId], value:o.total, currency:'DZD', num_items:o.qty}, {eventID:eid}); }catch(e){}
   try{ if(window.ttq && (window.__ttIds||[]).length) ttq.track('CompletePayment',{content_name:o.productName, content_id:o.productId, value:o.total, currency:'DZD', quantity:o.qty}); }catch(e){}
 }
 function subscribe(){
@@ -2261,6 +2286,7 @@ async function submitOrder(pid){
       commune:_commune, address:_addr, notes:'',
       deliveryType:type, carrier:(activeCarrier()||{}).name||'', shipping:ship, subtotal:sub, total:sub+ship, discountPct:_dp, discountAmt:_da, lang:LANG,
       ...(_V?{variantId:_V.id, variantName:String(L(_V.name)).slice(0,100)}:{}),
+      ...(_W?{}:znAdParams()),
       ...(_W?{wholesale:true, wsUid:S.ws.uid, wsName:(S.ws.company||S.ws.name||'').slice(0,100)}:{})
     }, true);
   }catch(e){ order=null; }
