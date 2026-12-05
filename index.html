@@ -463,7 +463,8 @@ header.topbar::after{display:none}
 .hero{border-radius:16px}
 .hero-title{font-weight:900; line-height:1.3}
 .trust>div{border-radius:12px; box-shadow:none; font-size:.84rem}
-.pcard{border-radius:14px}
+.pcard{border-radius:14px; content-visibility:auto; contain-intrinsic-size:auto 300px}
+footer.site{content-visibility:auto; contain-intrinsic-size:auto 360px}
 .pcard:hover{transform:none; box-shadow:var(--shadow)}
 .pcard:hover .pcard-media img{transform:scale(1.04)}
 .cat-pill{font-weight:700}
@@ -1170,7 +1171,7 @@ async function initCloud(){
   const wasReady = S.ready;
   await loadAll();
   if(S.cloud) saveCache();
-  loadPixels();
+  pixelsSoon();
   S.ready = true; S._loaded = true;
   if(!wasReady || viewSig()!==S._sig || (S.view==='product' && S._miss)){
     if(!wasReady || S.view==='home' || S.view==='policy' || (S.view==='product' && S._miss)) render();
@@ -1244,8 +1245,22 @@ function loadPixels(){
     if(first) ttq.page(); else ttNew.forEach(id=>{ try{ ttq.instance(id).page(); }catch(e){} });
   }
 }
+/* تأجيل تحميل بكسلات Meta/TikTok إلى وقت خمول المتصفح: لا تنافس أول نقرة للزبون (تحسين INP) */
+let _pxReady=false, _vcPending=null;
+function pixelsNow(){
+  if(_pxReady) return; _pxReady=true;
+  loadPixels();
+  if(_vcPending){ const p=_vcPending; _vcPending=null; trackViewContent(p); }   // ViewContent لا يضيع
+}
+function pixelsSoon(){
+  if(_pxReady){ loadPixels(); return; }
+  if(window.__pxSched) return; window.__pxSched=true;
+  const go=()=>{ if('requestIdleCallback' in window) requestIdleCallback(pixelsNow,{timeout:2500}); else setTimeout(pixelsNow,1200); };
+  if(document.readyState==='complete') go(); else window.addEventListener('load',go,{once:true});
+}
 function trackViewContent(p){
   if(!p || S.ws) return;
+  if(!_pxReady){ _vcPending=p; return; }
   try{ if(window.fbq && (window.__fbIds||[]).length) fbq('track','ViewContent',{content_name:L(p.name), content_ids:[p.id], value:p.price, currency:'DZD'}); }catch(e){}
   try{ if(window.ttq && (window.__ttIds||[]).length) ttq.track('ViewContent',{content_name:L(p.name), content_id:p.id, value:p.price, currency:'DZD'}); }catch(e){}
 }
@@ -1259,6 +1274,7 @@ function znFbc(){
 function znAdParams(){ return { fbp:znCookie('_fbp').slice(0,100), fbc:znFbc().slice(0,200), ua:String(navigator.userAgent||'').slice(0,300) }; }
 function trackPurchase(o){
   if(!o || S.ws) return;
+  try{ pixelsNow(); }catch(e){}   // ضمان تحميل البكسل قبل إرسال حدث الشراء
   const confirmMode = (window.PURCHASE_MODE||'order')==='confirm';
   const ev = confirmMode ? 'Lead' : 'Purchase';      // في وضع confirm يُرسل Purchase من السيرفر عند التأكيد
   const eid = o.ref || o.id;   // نفس event_id الذي تستعمله الدالة
@@ -1543,7 +1559,7 @@ function leProd(){
 function leFillCom(pref){
   const v=i=>document.getElementById(i), wc=v('le_wilaya').value, type=v('le_type').value, sel=v('le_commune'), oth=v('le_commune_other'), hint=v('le_hint');
   const cur=(pref!=null)?pref:(sel.value==='__other'?oth.value.trim():sel.value);
-  const all=wc?geoList(wc).sort((a,b)=>a.n.localeCompare(b.n,'fr')):[]; let list=all, filt=false;
+  const all=wc?geoList(wc).sort((a,b)=>_COLL.compare(a.n,b.n)):[]; let list=all, filt=false;
   if(type==='desk' && all.some(x=>x.d!=null)){ filt=true; list=all.filter(x=>x.d!==0); }
   sel.innerHTML=`<option value="">${wc?'— اختر البلدية —':'اختر الولاية أولاً'}</option>`+list.map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')+(wc?`<option value="__other">أخرى (كتابة يدوية)</option>`:'');
   hint.textContent=''; oth.value='';
@@ -1633,6 +1649,7 @@ const GEO_T={
   en:{pickW:'Choose the wilaya first', deskHint:'Office pickup is not available in every commune. Pick the nearest commune that has one, or', toHome:'switch to home delivery', noDesk:'No pickup office in this wilaya. Choose', toHome2:'home delivery'}
 };
 const gt=k=>(GEO_T[LANG]||GEO_T.ar)[k];
+const _COLL=new Intl.Collator('fr');
 const geoSk=s=>normName(s).replace(/[aeiouy]/g,'');
 function geoDec(s){ const i=s.lastIndexOf('|'); const f=s.slice(i+1); return {n:s.slice(0,i), d:f==='1'?1:(f==='0'?0:null)}; }
 function geoList(wc){
@@ -1647,7 +1664,7 @@ function fillCommunes(){
   const type=document.querySelector('input[name="dtype"]:checked')?.value||'home', wc=w.value;
   const hint=document.getElementById('f_deskHint'), oth=document.getElementById('f_commune_other'), prev=sel.value;
   if(!wc){ sel.innerHTML=`<option value="">${esc(gt('pickW'))}</option>`; if(hint) hint.hidden=true; oth.classList.add('hidden'); return; }
-  let list=geoList(wc).sort((a,b)=>a.n.localeCompare(b.n,'fr')), filt=false;
+  let list=geoList(wc).sort((a,b)=>_COLL.compare(a.n,b.n)), filt=false;
   if(type==='desk' && list.some(x=>x.d!=null)){ filt=true; list=list.filter(x=>x.d!==0); }   // المجهول (null) يبقى ظاهراً
   sel.innerHTML=`<option value="">${t('pickCommune')}</option>`+list.map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')+(filt?'':`<option value="__other">${t('other')}</option>`);
   if(prev && [...sel.options].some(o=>o.value===prev)) sel.value=prev;
@@ -1965,7 +1982,9 @@ function catBarHtml(){
     ${CATS.map(c=>pill(c.id,c.icon,L(c.label))).join('')}
   </div>`;
 }
-function setCat(id){ S.cat=id; paintGrid(); repaintCatBar(); }
+let _gridT=0;
+function paintGridSoon(){ clearTimeout(_gridT); _gridT=setTimeout(paintGrid,180); }
+function setCat(id){ S.cat=id; repaintCatBar(); requestAnimationFrame(()=>setTimeout(paintGrid,0)); }
 function repaintCatBar(){ const h=document.getElementById('catBarHost'); if(h) h.innerHTML=catBarHtml(); }
 function viewHome(){
   const list = filteredProducts();
@@ -1982,7 +2001,7 @@ function viewHome(){
       <h2 style="font-size:1.4rem">${t('products')}</h2>
       <div style="flex:1"></div>
       <input class="field" id="searchBox" style="max-width:280px" placeholder="${t('searchPh')}" value="${esc(S.search)}"
-        oninput="S.search=this.value; paintGrid()">
+        oninput="S.search=this.value; paintGridSoon()">
     </div>
     <div id="catBarHost">${catBarHtml()}</div>
     <div id="gridHost">${gridHtml(list)}</div>
@@ -2063,7 +2082,7 @@ function viewProduct(){
       </div>
       <section class="card" style="padding:22px; margin-top:20px">
         <h2 style="font-size:1.1rem; margin-bottom:8px">${t('desc')}</h2>
-        <div class="desc-frame-wrap"><iframe id="descFrame" class="desc-frame" title="${esc(t('desc'))}" scrolling="no" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe></div>
+        <div class="desc-frame-wrap"><iframe id="descFrame" class="desc-frame" loading="lazy" title="${esc(t('desc'))}" scrolling="no" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe></div>
       </section>
     </div>
     <aside class="order-box">${orderFormHtml(p)}</aside>
