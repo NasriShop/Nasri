@@ -687,6 +687,7 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
       getDoc: fs.getDoc, setDoc: fs.setDoc, updateDoc: fs.updateDoc, deleteDoc: fs.deleteDoc,
       getDocs: fs.getDocs, onSnapshot: fs.onSnapshot, query: fs.query,
       orderBy: fs.orderBy, limit: fs.limit,
+      batch: () => fs.writeBatch(db),
       signIn: (e,p)=>loadAuth().then(({au,auth})=>au.signInWithEmailAndPassword(auth,e,p)),
       signOut: ()=>loadAuth().then(({au,auth})=>au.signOut(auth)),
       onAuth: cb=>loadAuth().then(({au,auth})=>au.onAuthStateChanged(auth,cb)),
@@ -2793,7 +2794,7 @@ async function colexSync(force,quiet){
   const list=S.orders.filter(o=>o.colexSent && o.colexTracking && (o.status==='shipped' || (o.status==='cancelled' && !stop.includes(o.colexStatus))));
   S.syncAt=Date.now();
   if(!list.length){ if(!quiet) toast('لا توجد طرود قيد المتابعة'); return; }
-  _syncBusy=true; let changed=0, miss=0;
+  _syncBusy=true; let changed=0, miss=0; const col=[];
   try{
     for(let i=0;i<list.length;i+=100){
       const chunk=list.slice(i,i+100);
@@ -2803,9 +2804,10 @@ async function colexSync(force,quiet){
       for(const o of chunk){
         const it=data[o.colexTracking];
         if(!it||!it.status){ miss++; continue; }
-        if(await colexApplyStatus(o,it.status,it)) changed++;
+        if(await colexApplyStatus(o,it.status,it,col)) changed++;
       }
     }
+    await colexFlush(col);
     if(!quiet) toast('🔄 تمت المزامنة · '+(changed?changed+' طلبية تغيّرت حالتها':'لا تغييرات')+(miss?(' · '+miss+' غير موجودة في رد Colex'):''));
   }catch(e){ if(!quiet) toast('⚠︎ تعذّرت المزامنة: '+(e&&e.message||e)); }
   finally{ _syncBusy=false; if((changed||!quiet) && isOrdTab() && !typing()) render(); }
@@ -3268,7 +3270,7 @@ function colexDate(it){
   return '';
 }
 /* يعيد true فقط إن تغيّر شيء (فلا نكتب في قاعدة البيانات بلا داعٍ) */
-async function colexApplyStatus(o, st, it){
+async function colexApplyStatus(o, st, it, col){
   if(o.colexStatus===st) return false;
   const now=new Date().toISOString();
   const patch={colexStatus:st, colexStatusAt:now, updatedAt:now};
@@ -3278,15 +3280,32 @@ async function colexApplyStatus(o, st, it){
   else if(target==='cancelled' && o.status!=='cancelled' && o.status!=='done') ns='cancelled';
   else if(target==='shipped' && (o.status==='pending'||o.status==='confirmed')) ns='shipped';
   if(ns){ patch.status=ns; if(ns==='done') patch.deliveredAt=colexDate(it)||now; if(ns==='cancelled') patch.cancelledAt=now; }
+  if(col){ col.push({id:o.id,patch}); Object.assign(o,patch); return true; }   // كتابة مجمّعة لاحقاً
   await updateOrder(o.id,patch); Object.assign(o,patch);
   return true;
+}
+/* يكتب كل التحديثات دفعة واحدة (حتى 400 في الدفعة) بدل طلب لكل طلبية؛ وإن فشلت الدفعة نرجع للكتابة الفردية */
+async function colexFlush(items){
+  if(!items||!items.length) return;
+  const F=window.FB;
+  if(DB && F && F.batch){
+    try{
+      for(let i=0;i<items.length;i+=400){
+        const b=F.batch();
+        items.slice(i,i+400).forEach(x=>b.update(F.docRef('orders/'+x.id),x.patch));
+        await b.commit();
+      }
+      return;
+    }catch(e){ console.warn('batch failed, fallback to single writes', e); }
+  }
+  for(const x of items) await updateOrder(x.id,x.patch);
 }
 async function colexRefresh(ids){
   const dp=colexDirectProvider();
   if(!dp){ toast('⚠︎ أضف شركة Colex مع التوكن في تبويب 🔌 (التحديث يعمل بالوضع المباشر)'); return; }
   const list=S.orders.filter(o=>ids.includes(o.id) && o.colexSent && o.colexTracking);
   if(!list.length){ toast('لا توجد طلبات مرسلة لها رقم تتبع'); return; }
-  let done=0, miss=0;
+  let done=0, miss=0; const col=[];
   try{
     for(let i=0;i<list.length;i+=100){
       const chunk=list.slice(i,i+100);
@@ -3296,9 +3315,10 @@ async function colexRefresh(ids){
       for(const o of chunk){
         const it=data[o.colexTracking];
         if(!it||!it.status){ miss++; continue; }
-        if(await colexApplyStatus(o,it.status,it)) done++;
+        if(await colexApplyStatus(o,it.status,it,col)) done++;
       }
     }
+    await colexFlush(col);
     toast('🔄 تم تحديث '+done+' طلبية'+(miss?(' · '+miss+' غير موجودة في رد Colex (ربما مؤرشفة أو محذوفة)'):''));
   }catch(e){
     toast('⚠︎ تعذّر تحديث الحالات: '+(e&&e.message||e));
