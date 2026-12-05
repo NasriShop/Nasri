@@ -162,14 +162,24 @@ service cloud.firestore {
         && d.commune is string && d.commune.size() <= 120
         && d.err is string && d.err.size() <= 40
         && d.done is bool
-        && d.startedAt is string && d.startedAt.size() <= 40
-        && d.updatedAt is string && d.updatedAt.size() <= 40;
+        && d.startedAt is string && d.startedAt.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$')
+        && d.updatedAt is string && d.updatedAt.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$');
+    }
+    // تقدّم المحاولة: يمنع الزبون (أو أي مهاجم) من إعادة كتابة محاولة منتهية أو تمت معالجتها،
+    // ويسمح بمحاولة جديدة (startedAt أحدث) أو بمواصلة نفس المحاولة قبل انتهائها
+    function leadProgress(o, n) {
+      return n.startedAt > o.get('startedAt', '')
+        || (n.startedAt == o.get('startedAt', '')
+            && o.get('done', false) != true
+            && o.get('hand', false) != true
+            && n.updatedAt >= o.get('updatedAt', ''));
     }
     match /leads/{id} {
       allow read, delete: if isAdmin();
       // الأدمن يضيف حقولاً مثل hand (تم التواصل) فلا نقيّده، والزبون مقيَّد بالشكل الصارم
       allow create: if validLead(id, request.resource.data);
-      allow update: if isAdmin() || validLead(id, request.resource.data);
+      allow update: if isAdmin()
+        || (validLead(id, request.resource.data) && leadProgress(resource.data, request.resource.data));
     }
 
     // ───────────── بيانات حساسة (توكنات شركات التوصيل…): الأدمن فقط ─────────────
