@@ -1560,7 +1560,7 @@ function leFillCom(pref){
   const v=i=>document.getElementById(i), wc=v('le_wilaya').value, type=v('le_type').value, sel=v('le_commune'), oth=v('le_commune_other'), hint=v('le_hint');
   const cur=(pref!=null)?pref:(sel.value==='__other'?oth.value.trim():sel.value);
   const all=wc?geoList(wc).sort((a,b)=>_COLL.compare(a.n,b.n)):[]; let list=all, filt=false;
-  if(type==='desk' && all.some(x=>x.d!=null)){ filt=true; list=all.filter(x=>x.d!==0); }
+  if(type==='desk' && all.some(x=>x.d!=null)){ filt=true; list=all.filter(x=>x.d===1); }
   sel.innerHTML=`<option value="">${wc?'— اختر البلدية —':'اختر الولاية أولاً'}</option>`+list.map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')+(wc?`<option value="__other">أخرى (كتابة يدوية)</option>`:'');
   hint.textContent=''; oth.value='';
   if(cur){
@@ -1665,7 +1665,7 @@ function fillCommunes(){
   const hint=document.getElementById('f_deskHint'), oth=document.getElementById('f_commune_other'), prev=sel.value;
   if(!wc){ sel.innerHTML=`<option value="">${esc(gt('pickW'))}</option>`; if(hint) hint.hidden=true; oth.classList.add('hidden'); return; }
   let list=geoList(wc).sort((a,b)=>_COLL.compare(a.n,b.n)), filt=false;
-  if(type==='desk' && list.some(x=>x.d!=null)){ filt=true; list=list.filter(x=>x.d!==0); }   // المجهول (null) يبقى ظاهراً
+  if(type==='desk' && list.some(x=>x.d!=null)){ filt=true; list=list.filter(x=>x.d===1); }   // فقط البلديات التي فيها مكتب مؤكَّد
   sel.innerHTML=`<option value="">${t('pickCommune')}</option>`+list.map(x=>`<option value="${esc(x.n)}">${esc(x.n)}</option>`).join('')+(filt?'':`<option value="__other">${t('other')}</option>`);
   if(prev && [...sel.options].some(o=>o.value===prev)) sel.value=prev;
   oth.classList.toggle('hidden', sel.value!=='__other');
@@ -1743,7 +1743,7 @@ async function geoSync(silent){
       base[w].forEach(n=>{
         const k=normName(n), sk=geoSk(n);
         const hit=cl.find(x=>normName(x.n)===k) || cl.find(x=>geoSk(x.n)===sk);
-        if(hit){ used.add(hit.n); out.push({n:hit.n, d:hit.d}); } else out.push({n, d:null});
+        if(hit){ used.add(hit.n); out.push({n:hit.n, d:hit.d}); } else out.push({n, d:(cl.some(x=>x.d!=null)?0:null)});
       });
       if(w<=58) cl.forEach(x=>{ if(!used.has(x.n) && !out.some(o=>normName(o.n)===normName(x.n))){ out.push({n:x.n, d:x.d}); const r=DZ.find(y=>Number(y[0])===w); addedApi.push((r?r[1]:w)+': '+x.n); } });   // أي بلدية عند Colex ناقصة عندنا
       final[String(w)]=out.map(x=>x.n.replace(/\|/g,' ')+'|'+(x.d===1?'1':(x.d===0?'0':'?')));
