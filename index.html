@@ -3186,7 +3186,7 @@ function colexErrText(j){
 function colexShort(txt){
   const t=String(txt||'');
   if(/commune/i.test(t)) return 'البلدية غير مطابقة لقائمة Colex';
-  if(/stop.?desk|bureau|desk|مكتب/i.test(t)) return 'لا يوجد مكتب توصيل متاح هنا';
+  if(/stop.?desk|bureau|desk|مكتب/i.test(t)) return 'مكتب؟ رد Colex: '+t.replace(/^\[[^\]]*\]\s*/,'').slice(0,160);
   if(/401|403|توكن|token/i.test(t)) return 'التوكن مرفوض — راجع إعدادات Colex';
   if(/CORS|المتصفح منع/i.test(t)) return 'المتصفح منع الإرسال المباشر';
   return t.replace(/^\[[^\]]*\]\s*/,'').slice(0,70)+(t.length>70?'…':'');
@@ -3505,7 +3505,7 @@ async function colexSend(id){
       if(cur.stopDesk && !usedDesk && /stop.?desk|bureau|desk|مكتب/i.test(txt)){
         /* الطلب إلى مكتب توصيل لكن لا يوجد مكتب في هذه البلدية: نسأل الإدارة */
         usedDesk=true;
-        if(!(await cxAsk('لا يوجد مكتب توصيل في هذه البلدية','طلب «'+(o.customer||'')+'» موجّه إلى مكتب توصيل في «'+(o.commune||'')+'» ولم تجد Colex مكتباً هناك. هل توافق على تحويله إلى التوصيل للمنزل؟','أوافق (للمنزل)','ألغي الإرسال'))){ cancelled=true; break; }
+        if(!(await cxAsk('لا يوجد مكتب توصيل في هذه البلدية','طلب «'+(o.customer||'')+'» موجّه إلى مكتب توصيل في «'+(o.commune||'')+'» ولم تجد Colex مكتباً هناك.\n\nرد Colex الفعلي: '+colexErrText(j).slice(0,300)+'\n\nهل توافق على تحويله إلى التوصيل للمنزل؟','أوافق (للمنزل)','ألغي الإرسال'))){ cancelled=true; break; }
         cur=Object.assign({},cur,{stopDesk:false});
         deskToHome=true;
       } else if(!communeFallback && /commune|بلدية|municip/i.test(txt)){
