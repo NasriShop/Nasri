@@ -742,6 +742,12 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
   .gimg img{max-height:380px}
   .vimg{width:60px; height:60px}
 }
+/* خيارات المنتج: 3 في صف واحد */
+.vgrid{grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px}
+.vopt{padding:6px 4px 8px; font-size:.74rem}
+.vimg{width:52px; height:52px}
+.vopt .vp{font-size:.82rem}
+.vopt .vo{display:none}
 </style>
 </head>
 <body>
@@ -2097,7 +2103,7 @@ function viewProduct(){
   if(!p) return S._loaded ? viewHome() : skeleton();   // المنتج غير موجود في الكاش القديم: انتظر التحميل الحقيقي
   SEL_VAR=null;
   const d = wsOf(p)?0:discount(p);
-  const imgs = (p.images&&p.images.length?p.images:[ph('ZN',150)]);
+  let imgs = (p.images&&p.images.length?p.images:[ph('ZN',150)]); if(isMixProd(p)) imgs=[imgs[0]];   /* الرئيسية: صورة الخليط فقط */
   return `
   <button class="btn btn-ghost btn-sm" onclick="go('home')" style="margin-bottom:14px">← ${t('back')}</button>
   <div class="pdp">
@@ -4043,9 +4049,15 @@ const WS_T={
 const wt=k=>(WS_T[LANG]||WS_T.ar)[k]||WS_T.ar[k]||k;
 const wsOf=p=>(S.ws&&p&&S.ws.prices[p.id])||null;
 /* ---- خيارات بأسعار مختلفة: p.variants = { vid:{name,img,price,oldPrice,ord} } ---- */
+function isMixProd(p){ const n=String(p&&p.name&&(typeof p.name==='object'?Object.values(p.name).join(' '):p.name)||''); return /صفاية/.test(n)&&/قفاز/.test(n); }
 function pVars(p){
   const v=p&&p.variants; if(!v||typeof v!=='object') return [];
-  return Object.keys(v).filter(k=>okId(k)&&v[k]&&v[k].name&&Number(v[k].price)>0).map(k=>({id:k,...v[k]})).sort((a,b)=>(a.ord||0)-(b.ord||0));
+  const out=Object.keys(v).filter(k=>okId(k)&&v[k]&&v[k].name&&Number(v[k].price)>0).map(k=>({id:k,...v[k]})).sort((a,b)=>(a.ord||0)-(b.ord||0));
+  /* باك الخليط: خيار ثالث تلقائي (صورة الغلاف الأولى) إن لم يُضف يدوياً */
+  if(out.length && isMixProd(p) && p.images && p.images[0] && !out.some(x=>/خليط/.test(String(typeof x.name==='object'?Object.values(x.name).join(' '):x.name)))){
+    out.push({id:'mixpack',name:'باك خليط',img:p.images[0],price:Math.min(...out.map(x=>Number(x.price))),oldPrice:0,ord:9999});
+  }
+  return out;
 }
 function varOf(p){ return (SEL_VAR && pVars(p).find(v=>v.id===SEL_VAR)) || null; }
 /* هل سعر الجملة ينطبق على السطر الحالي؟ (المنتج + الخيار المختار إن وُجد) */
@@ -4095,7 +4107,7 @@ function pickVar(id){
   const v=varOf(p), te=document.getElementById('pdpTitle');
   if(te && v) te.textContent=L(v.name);
   const hero=document.getElementById('vHero'), hi=document.getElementById('vHeroImg');
-  if(hero && hi && v){
+  if(hero && hi && v && !isMixProd(p)){
     const u=v.img||(p.images&&p.images[0])||'';
     if(u){
       hi.onerror=()=>{ hi.onerror=null; hi.src=u; };
