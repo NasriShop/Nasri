@@ -708,6 +708,41 @@ ttq.load('TIKTOK_PIXEL_ID'); ttq.page();
   window.__fbDone = true;
   window.dispatchEvent(new Event("fb-ready"));
 </script>
+<style>
+/* ===== تحسينات: صور أصغر + اختيار المنتج + فورم أسهل ===== */
+.gallery{max-width:440px; margin-inline:auto; gap:12px}
+.gimg{min-height:0; border-radius:16px; box-shadow:0 6px 18px -12px rgba(36,21,57,.35)}
+.gimg img{max-height:460px; width:100%; object-fit:contain; background:var(--surface-2)}
+.gimg.zoomed img{max-height:none}
+.vhero{max-width:440px; margin-inline:auto}
+.vhero img{max-height:300px}
+.vpick-t{font-size:1rem}
+.vgrid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr)); gap:8px}
+.vopt{padding:7px 6px 9px; border-radius:14px; gap:3px; font-size:.78rem; line-height:1.35}
+.vimg{width:68px; height:68px; aspect-ratio:auto; margin-inline:auto; border-radius:10px}
+.vopt b{font-weight:800}
+.vopt .vp{font-size:.9rem}
+.vopt[aria-pressed="true"]{background:var(--brand-soft)}
+.vopt[aria-pressed="true"]::after{width:19px; height:19px; font-size:.7rem; top:4px}
+/* الفورم */
+.ofm-head{padding:16px 18px 0}
+.ofm-body{padding:14px 16px 18px; gap:12px}
+.ofm-grp{padding:13px; background:var(--surface-2); border-radius:16px}
+.ofm-step{font-size:.92rem}
+.ofm .field{height:54px; font-size:16px; border-radius:14px; border-width:1.5px}
+.ofm .sel select{font-size:16px}
+.ofm .field::placeholder{color:#9A8DA8; font-weight:600}
+.ofm .ic > em{font-size:1.15rem}
+.dcard{padding:14px 8px; min-height:96px}
+.dcard .dl{font-size:.86rem}
+.ofm-cta{padding:17px; font-size:1.12rem; border-radius:14px; position:sticky; bottom:calc(10px + env(safe-area-inset-bottom,0px)); z-index:5}
+.ofm-trust span{font-size:.76rem}
+@media(max-width:959px){
+  .gallery{max-width:360px}
+  .gimg img{max-height:380px}
+  .vimg{width:60px; height:60px}
+}
+</style>
 </head>
 <body>
 
@@ -1470,7 +1505,7 @@ function leadData(err){
   const wc=v('f_wilaya'), row=DZ.find(x=>String(x[0])===String(wc));
   let com=v('f_commune'); if(com==='__other') com=v('f_commune_other');
   const now=new Date().toISOString(), nm=v('f_name');
-  return {phone:phone.slice(-9), customer:znBadName(nm)?'':nm.slice(0,80), productId:String(p.id).slice(0,80), productName:String(L(p.name)||'').slice(0,120),
+  return {phone:phone.slice(-9), customer:znBadName(nm)?'':nm.slice(0,80), productId:String(p.id).slice(0,80), productName:String((function(){try{var v=varOf(p);return v?L(v.name):L(p.name);}catch(e){return L(p.name);}})()||'').slice(0,120),
     wilayaCode:Number(wc)||0, wilaya:row?String(row[2]).slice(0,60):'', commune:com.slice(0,120), err:String(err||leadErrNow()||'').slice(0,40), done:false,
     startedAt:LEAD_START||(LEAD_START=now), updatedAt:now};
 }
@@ -2299,7 +2334,7 @@ async function submitOrder(pid){
   S._addErr=''; let order=null;
   try{
     order=await addOrder({
-      productId:p.id, productName:(L(p.name)+(_V?' — '+L(_V.name):'')).slice(0,300), unitPrice:unitOf(p), qty:QTY,
+      productId:p.id, productName:String(_V?L(_V.name):L(p.name)).slice(0,300), unitPrice:unitOf(p), qty:QTY,
       color:cs.length?cs.map((c,k)=>(CQ[k]>0)?(c.name+' ×'+CQ[k]):'').filter(Boolean).join('، '):'', size:ss.length?ss[SEL_SIZE]:'',
       customer:g('f_name',80), phone, phone2:'',
       wilayaCode:Number(wc), wilaya:row?row[2]:'', wilayaAr:row?row[1]:'',
