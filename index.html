@@ -459,6 +459,8 @@ header.topbar::after{display:none}
 .badge-accent{background:var(--accent-soft); color:var(--accent)}
 .ribbon.badge{background:#D92D20; color:#fff}
 #f_deskHint a{color:var(--brand-ink,#C74E00); font-weight:800; text-decoration:underline; cursor:pointer}
+.rbadge.loyal{background:#0B7A3B; cursor:default}
+.tbl tr.redrow td{background:rgba(217,45,32,.11)}
 .rbadge{display:inline-flex; align-items:center; gap:4px; background:#D92D20; color:#fff; border-radius:999px; padding:2px 9px; font-size:.7rem; font-weight:800; margin-inline-start:6px; cursor:pointer; white-space:nowrap}
 .hero{border-radius:16px}
 .hero-title{font-weight:900; line-height:1.3}
@@ -1331,7 +1333,7 @@ function subscribe(){
     }, e=>console.warn(e));
     DB.collection("orders").orderBy("createdAt","desc").limit(300).onSnapshot(s=>{
       S.orders = s.docs.map(d=>({id:d.id, ...d.data()})).filter(x=>okId(x.id));
-      redSync();
+      redSync(); custSync();
       if(S.ready && isOrdTab() && !typing()) render();
     }, e=>console.warn(e));
     DB.collection("leads").orderBy("updatedAt","desc").limit(200).onSnapshot(s=>{
@@ -1419,9 +1421,9 @@ async function addOrder(o, strict){
   S.orders.unshift(rec); LS.set('orders', S.orders); return rec;
 }
 async function updateOrder(id, patch){
-  if(DB){ try{ await DB.doc("orders/"+id).update(patch); return; }catch(e){ toast("⚠︎ "+e.code); } }
+  if(DB){ try{ await DB.doc("orders/"+id).update(patch); return true; }catch(e){ toast("⚠︎ "+e.code+" — لم يُحفظ التغيير"); return false; } }
   const i=S.orders.findIndex(o=>o.id===id); if(i>=0) S.orders[i]={...S.orders[i],...patch};
-  LS.set('orders', S.orders);
+  LS.set('orders', S.orders); return true;
 }
 /* Deleting or archiving an order only removes it from S.orders (the store's
    live list) — it intentionally never touches S.settings.stats, so the
@@ -1442,13 +1444,64 @@ function redLive(){ const m={}; S.orders.forEach(o=>{ if(o.status==='cancelled')
 function redCount(phone){
   const k=ph9(phone); if(!k) return 0;
   const e=(S.red||{})[k]||{n:0,c:0};
-  return Math.max(0, Math.max(redLive()[k]||0, e.n||0) - (e.c||0));
+  return Math.max(0, Math.max(redLive()[k]||0, e.n||0, custStat(k).c) - (e.c||0));
 }
 function redBadge(o){
   const n=redCount(o.phone); let h='';
   if(n) h+=`<span class="rbadge" title="هذا الرقم ألغى ${n} طلب سابقاً — اضغط لإزالة العلامة" onclick="redClear('${ph9(o.phone)}')">🔴 ألغى ${n}</span>`;
   if(ph9(o.phone) && znFakePhone(ph9(o.phone))) h+=`<span class="rbadge" title="الرقم يبدو مختلقاً (أرقام مكررة أو متسلسلة) — تحقق قبل الشحن">⚠️ رقم مشبوه</span>`;
+  const d=custStat(ph9(o.phone)).d;
+  if(d>=LOYAL_MIN) h+=`<span class="rbadge loyal" title="استلم ${d} طلبيات">⭐ مخلص ${d}</span>`;
   return h;
+}
+/* ============ ⭐ سجل الزبائن: المُسلَّمة والملغاة لكل رقم (يبقى حتى لو حُذفت الطلبات) ============ */
+const LOYAL_MIN=2;   // عدد الطلبيات المستلمة ليصبح الزبون «مخلصاً»
+function custStat(k){ const e=(S.cust||{})[k]; return {d:e?Object.keys(e.d).length:0, c:e?Object.keys(e.c).length:0}; }
+function custApply(orders){   // مفتاحه رقم الطلبية، فلا تُحسب الطلبية مرتين
+  let ch=false; S.cust=S.cust||{};
+  orders.forEach(o=>{
+    const k=ph9(o.phone); if(k.length!==9) return;
+    const done=o.status==='done', can=o.status==='cancelled';
+    let e=S.cust[k];
+    if(!e){ if(!done&&!can) return; e=S.cust[k]={n:'',d:{},c:{}}; ch=true; }
+    const set=(m,on,v)=>{ if(on){ if(m[o.id]!==v){ m[o.id]=v; ch=true; } } else if(o.id in m){ delete m[o.id]; ch=true; } };
+    set(e.d,done,Number(o.total)||0); set(e.c,can,1);
+    if(o.customer && (done||!e.n) && e.n!==o.customer){ e.n=o.customer; ch=true; }
+  });
+  return ch;
+}
+function custSave(){
+  clearTimeout(S._custT);
+  S._custT=setTimeout(()=>{ DB.doc('private/customers').set({j:JSON.stringify(S.cust), full:!!S._custFull}).catch(e=>console.warn('customers save failed',e)); },1500);
+}
+async function custLoad(){
+  if(!DB) return;
+  try{
+    const d=await DB.doc('private/customers').get(), x=(d.exists&&d.data())||{};
+    S.cust=JSON.parse(x.j||'{}'); S._custFull=!!x.full; S._custOk=true;
+    if(!S._custFull){   // أول مرة فقط: نقرأ كل الطلبيات القديمة وليس آخر 300 فقط
+      const all=await DB.collection('orders').orderBy('createdAt','desc').get();
+      custApply(all.docs.map(y=>({id:y.id, ...y.data()})).filter(y=>okId(y.id)));
+      S._custFull=true; custSave();
+    }
+    custSync();
+  }catch(e){ console.warn('customers load failed - check rules for /private', e); }
+}
+function custSync(){ if(DB && S.admin && S._custOk && custApply(S.orders)) custSave(); }
+function loyalList(){
+  return Object.keys(S.cust||{}).map(k=>{ const e=S.cust[k], v=Object.values(e.d);
+    return {k, n:e.n, d:v.length, sum:v.reduce((a,b)=>a+b,0), c:Object.keys(e.c).length}; })
+    .filter(x=>x.d>=LOYAL_MIN).sort((a,b)=>b.d-a.d||b.sum-a.sum);
+}
+function tabLoyal(){
+  const rows=loyalList().map(x=>`<tr><td><b>${esc(x.n||'—')}</b>${redBadge({phone:'0'+x.k})}</td>
+    <td><a href="tel:0${esc(x.k)}" style="color:var(--brand)" dir="ltr">0${esc(x.k)}</a></td>
+    <td><b>${x.d}</b></td><td class="price">${money(x.sum)}</td><td>${x.c}</td>
+    <td><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/213${esc(x.k)}">WhatsApp</a></td></tr>`).join('');
+  return `<p class="muted" style="font-size:.8rem">⭐ الزبائن الذين استلموا ${LOYAL_MIN} طلبيات أو أكثر.</p>
+    <div class="card scroll-x" style="padding:6px 12px"><table class="tbl">
+    <thead><tr><th>الزبون</th><th>الهاتف</th><th>✅ استلم</th><th>مجموع ما دفع</th><th>↩ ملغاة</th><th></th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="6" class="muted" style="padding:24px">لا يوجد زبون مخلص بعد.</td></tr>'}</tbody></table></div>`;
 }
 async function redLoad(){
   if(!DB) return;
@@ -1464,7 +1517,7 @@ function redSync(){          // يحفظ الأرقام التي ألغت حتى
 async function redClear(k){
   if(!confirm('إزالة العلامة الحمراء عن هذا الرقم؟\n(تعود تلقائياً إذا ألغى طلباً جديداً)')) return;
   S.red=S.red||{}; const e=S.red[k]||(S.red[k]={n:0,c:0});
-  e.n=Math.max(e.n||0, redLive()[k]||0); e.c=e.n;
+  e.n=Math.max(e.n||0, redLive()[k]||0, custStat(k).c); e.c=e.n;
   if(DB){ try{ await DB.doc('private/redphones').set({m:S.red}); }catch(er){ toast('⚠︎ '+(er.code||er.message)); } }
   render();
 }
@@ -1472,7 +1525,7 @@ async function redClear(k){
 /* ============ 🛡️ حماية من الطلبات الوهمية ============ */
 function znPhone(raw){   // يوحّد الصيغة إلى 0XXXXXXXXX (أو '' إن لم تكن صالحة)
   let d=String(raw||'').replace(/[\s.\-()]/g,'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
-  d=d.replace(/^(\+|00)213/,'0'); if(/^[567]\d{8}$/.test(d)) d='0'+d;
+  d=d.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/^(\+|00)?213(?=0?[567])0?/,'0'); if(/^[567]\d{8}$/.test(d)) d='0'+d;
   return /^0[567]\d{8}$/.test(d)?d:'';
 }
 function znSeq(d){ let up=1,dn=1; for(let i=1;i<d.length;i++){ const a=+d[i]-+d[i-1]; up=a===1?up+1:1; dn=a===-1?dn+1:1; if(up>=6||dn>=6) return true; } return false; }
@@ -2203,7 +2256,7 @@ function orderFormHtml(p){
       <div class="ofm-grp">
         <div class="ofm-step"><b>1</b>${t('fullName')} · ${t('phone')}</div>
         <div class="ic"><em>👤</em><input class="field" id="f_name" autocomplete="name" aria-label="${t('fullName')}" placeholder="${t('fullName')} *"></div>
-        <div class="ic"><em>📱</em><input class="field" id="f_phone" inputmode="tel" autocomplete="tel" maxlength="14" aria-label="${t('phone')}" placeholder="${t('phone')} *"></div>
+        <div class="ic"><em>📱</em><input class="field" id="f_phone" inputmode="tel" autocomplete="tel" maxlength="20" aria-label="${t('phone')}" placeholder="${t('phone')} *"></div>
       </div>
 
       <div class="ofm-grp">
@@ -2338,6 +2391,7 @@ async function submitOrder(pid){
   const btn=document.getElementById('submitBtn'), _btnHtml=btn.innerHTML;
   ORDER_BUSY=true; btn.disabled=true; btn.innerHTML=`<span class="spinner"></span> ${t('sending')}`;
   S._addErr=''; let order=null;
+  const _slow=setTimeout(()=>toast(LANG==='ar'?'الاتصال ضعيف… لا تغلق الصفحة':(LANG==='fr'?'Connexion lente… ne fermez pas la page':'Slow connection… keep this page open')),12000);
   try{
     order=await addOrder({
       productId:p.id, productName:String(_V?L(_V.name):L(p.name)).slice(0,300), unitPrice:unitOf(p), qty:QTY,
@@ -2346,11 +2400,23 @@ async function submitOrder(pid){
       wilayaCode:Number(wc), wilaya:row?row[2]:'', wilayaAr:row?row[1]:'',
       commune:_commune, address:_addr, notes:'',
       deliveryType:type, carrier:(activeCarrier()||{}).name||'', shipping:ship, subtotal:sub, total:sub+ship, discountPct:_dp, discountAmt:_da, lang:LANG,
-      ...(_V?{variantId:_V.id, variantName:String(L(_V.name)).slice(0,100)}:{}),
+      ...(_V?{...((p.variants||{})[_V.id]?{variantId:_V.id}:{}), variantName:String(L(_V.name)).slice(0,100)}:{}),   // «باك خليط» التلقائي غير محفوظ في القاعدة
       ...(_W?{}:znAdParams()),
       ...(_W?{wholesale:true, wsUid:S.ws.uid, wsName:(S.ws.company||S.ws.name||'').slice(0,100)}:{})
     }, true);
   }catch(e){ order=null; }
+  clearTimeout(_slow);
+  if(!order && DB && /permission/i.test(S._addErr||'')){   // غالباً تغيّر السعر أو الخيارات والزبون يرى نسخة قديمة
+    try{
+      const old=unitOf(p), ps=await DB.collection('products').get();
+      S.products=ps.docs.map(d=>({id:d.id, ...d.data()})).filter(x=>okId(x.id)); saveCache();
+      const np=byId(pid);
+      if(np && unitOf(np)!==old){
+        ORDER_BUSY=false; btn.disabled=false; btn.innerHTML=_btnHtml; recalc();
+        return toast(LANG==='ar'?'تغيّر السعر، راجع المجموع ثم اضغط تأكيد من جديد':(LANG==='fr'?'Le prix a changé, vérifiez le total puis confirmez':'Price changed, check the total and confirm again'));
+      }
+    }catch(e){}
+  }
   if(!order){   // لم يُحفظ الطلب فعلاً: لا نُظهر نجاحاً كاذباً، ويبقى الزبون في «غير مكتملة» ليتصل به الأدمن
     ORDER_BUSY=false; btn.disabled=false; btn.innerHTML=_btnHtml;
     leadSave('sendFail'); console.warn('order not saved', S._addErr);
@@ -2425,7 +2491,7 @@ function viewAdmin(){
       <button class="btn btn-primary" style="width:100%; margin-top:12px" onclick="tryLogin()">${t('login')}</button>
       <button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="go('home')">${t('back')}</button>
     </div>`;
-  const tabs=[["products",t('tabProducts')],["orders",t('tabOrders')+' ('+S.orders.filter(o=>o.status==='pending'||o.status==='confirmed').length+')'],["leads",'📵 غير المكتملة ('+leadList().filter(l=>!l.hand).length+')'],["shipped",'🚚 المشحونة ('+S.orders.filter(o=>o.status==='shipped').length+')'],["dash",'📊 الإحصائيات'],["acc",'📈 إحصائيات دقيقة'],["returns",'↩ الملغاة ('+S.orders.filter(o=>o.status==='cancelled').length+')'],["ws",'🏪 تجار الجملة ('+((S.wsAdm.list||[]).length)+')'],["shipping",t('tabShipping')],["integ","🔌 ربط التوصيل (API)"],["ai",t('tabAI')],["settings",t('tabSettings')]];
+  const tabs=[["products",t('tabProducts')],["orders",t('tabOrders')+' ('+S.orders.filter(o=>o.status==='pending'||o.status==='confirmed').length+')'],["leads",'📵 غير المكتملة ('+leadList().filter(l=>!l.hand).length+')'],["shipped",'🚚 المشحونة ('+S.orders.filter(o=>o.status==='shipped').length+')'],["dash",'📊 الإحصائيات'],["acc",'📈 إحصائيات دقيقة'],["returns",'↩ الملغاة ('+S.orders.filter(o=>o.status==='cancelled').length+')'],["loyal",'⭐ الزبون المخلص ('+loyalList().length+')'],["ws",'🏪 تجار الجملة ('+((S.wsAdm.list||[]).length)+')'],["shipping",t('tabShipping')],["integ","🔌 ربط التوصيل (API)"],["ai",t('tabAI')],["settings",t('tabSettings')]];
   return `
   <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px">
     <h1 style="font-size:1.35rem">${t('admin')}</h1>
@@ -2438,14 +2504,14 @@ function viewAdmin(){
   <div class="tabs" style="margin-bottom:18px">
     ${tabs.map(([k,lbl])=>`<button aria-selected="${S.tab===k}" onclick="S.tab='${k}';render();colexSync(false,true)">${lbl}</button>`).join('')}
   </div>
-  ${S.tab==='products'?tabProducts():S.tab==='orders'?tabOrders():S.tab==='leads'?tabLeads():S.tab==='shipped'?tabShipped():S.tab==='dash'?tabDash():S.tab==='acc'?tabAcc():S.tab==='returns'?tabReturns():S.tab==='ws'?tabWholesale():S.tab==='shipping'?tabShipping():S.tab==='integ'?tabInteg():S.tab==='ai'?tabAI():tabSettings()}`;
+  ${S.tab==='products'?tabProducts():S.tab==='orders'?tabOrders():S.tab==='leads'?tabLeads():S.tab==='shipped'?tabShipped():S.tab==='dash'?tabDash():S.tab==='acc'?tabAcc():S.tab==='returns'?tabReturns():S.tab==='loyal'?tabLoyal():S.tab==='ws'?tabWholesale():S.tab==='shipping'?tabShipping():S.tab==='integ'?tabInteg():S.tab==='ai'?tabAI():tabSettings()}`;
 }
 let _tap=0,_tt;
 function logoTap(){ _tap++; clearTimeout(_tt); _tt=setTimeout(()=>{_tap=0;},1500); if(_tap>=5){ _tap=0; go('admin'); } else go('home'); }
 function enterAdmin(){
   if(S.admin) return;
   S.admin=true; integLoad(); capiLoad(); wsAdminLoad(); if(S.view==='admin') render();
-  if(DB){ loadOrders().then(()=>{ if(S.view==='admin') render(); colexSync(true,true); redLoad().then(()=>{ redSync(); if(S.view==='admin') render(); }); }); subscribe(); }
+  if(DB){ loadOrders().then(()=>{ if(S.view==='admin') render(); colexSync(true,true); redLoad().then(()=>{ redSync(); if(S.view==='admin') render(); }); custLoad().then(()=>{ if(S.view==='admin' && !typing()) render(); }); }); subscribe(); }
 }
 async function tryLogin(){
   const pass=document.getElementById('a_pass').value;
@@ -2778,7 +2844,7 @@ function tabOrders(){
   <div class="card scroll-x" style="padding:6px 12px"><table class="tbl">
     <thead><tr><th>${t('orderNo')}</th><th>${t('date')}</th><th>${t('customer')}</th><th>${t('product')}</th>
       <th>${t('wilaya')}</th><th>${t('total')}</th><th>${t('status')}</th><th>🚚 Colex</th><th></th></tr></thead>
-    <tbody>${filtered.map(o=>`<tr>
+    <tbody>${filtered.map(o=>`<tr${redCount(o.phone)?' class="redrow"':''}>
       <td><b>${esc(o.ref||o.id)}</b></td>
       <td class="muted" style="font-size:.78rem">${new Date(o.createdAt).toLocaleString(LANG==='ar'?'ar-DZ':'fr-FR')}</td>
       <td><b>${esc(o.customer)}</b>${redBadge(o)}<div><a href="tel:${esc(o.phone)}" style="font-size:.8rem;color:var(--brand)">${esc(o.phone)}</a></div>
@@ -2814,7 +2880,7 @@ function statusSel(o){
     ${ST.map(x=>`<option value="${x}" ${o.status===x?'selected':''}>${stLabel(x)}</option>`).join('')}</select>`;
 }
 /* ===================== التتبع المباشر من المتجر ===================== */
-const ORD_TABS=['orders','leads','shipped','dash','acc','returns'];
+const ORD_TABS=['orders','leads','shipped','dash','acc','returns','loyal'];
 function isOrdTab(){ return S.view==='admin' && ORD_TABS.includes(S.tab); }
 function typing(){ const a=document.activeElement; return !!(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)); }
 function sinceDays(iso){ const t0=Date.parse(iso||''); return t0?Math.floor((Date.now()-t0)/864e5):0; }
@@ -3191,7 +3257,7 @@ async function changeStatus(id,v,quiet){
   const patch={status:v, updatedAt:now};
   if(v==='done' && !(o&&o.deliveredAt)) patch.deliveredAt=now;
   if(v==='cancelled') patch.cancelledAt=now;
-  await updateOrder(id,patch);
+  if(!(await updateOrder(id,patch))){ render(); return; }
   if(o) Object.assign(o,patch);
   toast(t('saved'));
   if(!quiet && isOrdTab()) render();      // الطلبية تنتقل بين القوائم فوراً
